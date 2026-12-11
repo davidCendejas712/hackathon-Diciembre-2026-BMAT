@@ -1,6 +1,6 @@
 # Arquitectura
 
-Cómo se construye [el ADN de una canción](idea.md). Nada de esto está implementado todavía: es el plan.
+Cómo está construido [el ADN de una canción](idea.md). Hay un prototipo básico que hace todo el recorrido; lo que falta está en la última sección.
 
 ## Flujo
 
@@ -80,11 +80,12 @@ Un sample **no** aparece como tramo de otra obra: `hendu` reconoce *Ice Ice Baby
 | Pieza | Qué hace |
 |---|---|
 | `adn/bmat.py` | Cliente de la API: token, reintentos (solo 429/502/503/504), límite de 4 llamadas simultáneas. |
-| `adn/scan.py` | Descarga, escaneo por ventanas y unión de tramos. |
-| `adn/classify.py` | Las reglas de las tablas de arriba. Funciones puras: se prueban sin red. |
+| `adn/scan.py` | Del enlace al ADN: descarga, escaneo por ventanas y eventos de progreso. |
+| `adn/dna.py` | Une tramos y aplica las reglas de las tablas de arriba. Funciones puras: se prueban sin red. |
 | `adn/story.py` | Llamada a Claude: herencia y texto. Si falla, la web funciona igual con solo la línea de tiempo. |
-| `adn/server.py` | FastAPI: `POST /api/analyze` y los ficheros de `web/`. |
-| `web/` | HTML + JS sin build: campo para el enlace, tira de ADN, ficha de cada tramo. |
+| `adn/server.py` | FastAPI: `GET /api/analyze?url=…` (un evento JSON por línea) y los ficheros de `web/`. |
+| `adn/__main__.py` | El mismo análisis en la terminal: `python -m adn <enlace>`. |
+| `web/index.html` | HTML + JS sin build: campo para el enlace, tira de colores, obras y texto de Claude. |
 
 ## La visualización
 
@@ -98,3 +99,10 @@ Una tira horizontal que representa la canción de principio a fin. Cada tramo ll
 - Capacidad compartida entre todos los equipos: ~4 llamadas simultáneas por equipo, 120 peticiones por minuto.
 - La confianza no es comparable entre `hendu` y `attune`, y no hay un umbral universal.
 - `/v1/embeddings` devolvía `502 matcher_rejected` el 11 de diciembre. Este diseño no lo usa.
+
+## Qué falta respecto a este diseño
+
+- El JSON real usa otros nombres que el ejemplo de arriba (la herencia va en `story.origins`, por obra). El ejemplo cuenta la forma, no el contrato exacto.
+- La visualización es una barra plana; la tira "de ADN", el reproductor incrustado y la capa de herencia como bloque propio están por hacer.
+- Vídeos de más de ~10 minutos (mp3 de más de 20 MB): se analizan pasando `youtube_id` en cada ventana, que es mucho más lento. Solo se escanean los primeros 20 minutos.
+- No hay tests automáticos.

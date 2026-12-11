@@ -23,12 +23,14 @@ Encima de eso, Claude cuenta la historia en dos o tres frases: qué obra es, de 
 |---|---|
 | ✅ | `/v1/match` identifica una canción desde un `youtube_id` o un fichero y devuelve los tramos con sus segundos. |
 | ✅ | Una versión apunta al original: en el ejemplo de la guía, un vídeo de Casadilego devuelve *Yesterday* de The Beatles como grabación principal. |
-| ⚠️ | **Los samples no salen como tramo aparte.** *Ice Ice Baby* se reconoce entera como *Ice Ice Baby*; *Under Pressure* no aparece en la línea de tiempo. |
+| ⚠️ | **Los samples no salen como tramo aparte.** *Ice Ice Baby*, *Stronger* y *Gangsta's Paradise* se reconocen enteras como ellas mismas; la canción sampleada no aparece en la línea de tiempo. |
 | ✅ | **Pero el sample sí está en los créditos.** Los autores de *Ice Ice Baby* incluyen a Brian May, Freddie Mercury, John Deacon, Roger Taylor y David Jones (Bowie). De ahí sale la capa de herencia. |
-| ⏳ | Sin comprobar: otros samples famosos (*Stan*, *Stronger*, *Gangsta's Paradise*…) y popurrís, donde esperamos varios tramos de obras distintas. |
+| ✅ | **Claude acierta el origen a partir de los créditos.** Con solo los datos de BMAT dedujo que *Ice Ice Baby* viene de *Under Pressure* (un caso; es una canción muy conocida). |
+| ⚠️ | En *Stan*, algunos tramos se atribuyen a otras canciones construidas sobre la misma base (*Dear Stan* de Cam'ron). El prototipo lo mostrará tal cual; a Claude se le pide marcarlo como coincidencia dudosa, pero ese caso no se ha pasado aún por el prototipo. |
+| ⏳ | Sin comprobar: popurrís y sesiones, donde esperamos varios tramos de obras distintas. La prueba se cortó antes de llegar a ellos. |
 | ❌ | `/v1/embeddings` devuelve `502 matcher_rejected`. La idea no lo necesita. |
 
-Solo hemos probado los samples con una canción. Antes de construir la capa de herencia conviene repetirlo con cuatro o cinco más.
+La capa de herencia solo se ha visto funcionar de principio a fin con una canción. Antes de fiarnos conviene repetirlo con cuatro o cinco más, y menos famosas.
 
 ## Preguntas abiertas
 

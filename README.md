@@ -5,7 +5,14 @@ Pegas un enlace de YouTube y la canción se despliega como una tira de ADN: de q
 - **[La idea](docs/idea.md)**: qué se ve, qué hemos comprobado con la API y qué queda por validar.
 - **[Arquitectura](docs/arquitectura.md)**: flujo, reglas de clasificación, piezas y límites de la API.
 
-**Estado:** idea y diseño. Todavía no hay código del proyecto, solo los scripts de prueba de abajo.
+**Estado:** prototipo básico. Escanea el vídeo con BMAT, pinta la línea de tiempo y Claude explica el origen.
+
+```powershell
+python -m adn.server      # web en http://localhost:8000
+python -m adn <enlace>    # lo mismo en la terminal
+```
+
+Necesita `HACKATHON_TOKEN` (y `ANTHROPIC_API_KEY` para la explicación; sin ella funciona igual, sin texto). Los análisis se guardan en `.cache/`, así que un vídeo ya analizado carga al instante.
 
 Hackathon UPF-BMAT Chair on AI & Music (11 dic 2026). Guía oficial: https://hackathon-api.bmat.me/guide
 Documentación de la API para agentes: https://hackathon-api.bmat.me/llms.txt
