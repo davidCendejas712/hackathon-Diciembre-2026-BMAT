@@ -290,10 +290,6 @@ def main():
 
 # ---------- informe HTML ----------
 
-PALETTE = ["#395fff", "#9d3abb", "#ff456d", "#f9c433", "#2ee78d", "#1fcfed", "#ff8a3d", "#7c5cff",
-           "#00b3a4", "#e84393", "#a3cb38", "#fd7272", "#5f27cd", "#10ac84", "#ee5253", "#0abde3"]
-
-
 def norm(s):
     s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]", "", s)
@@ -335,8 +331,6 @@ def stats(r, ext=None):
 
 
 def render(r, ext=None):
-    names = [c["name"] for c in r["catalog"]]
-    color = {n: PALETTE[i % len(PALETTE)] for i, n in enumerate(names)}
     dur, b = r["duration"], r["bucket"]
     if ext is not None:
         for e in ext:
@@ -346,27 +340,45 @@ def render(r, ext=None):
             hit = next((e for e in ext if e["start"] <= mid < e["end"]), None)
             row["ext"] = (hit["match"] or hit["name"]) if hit else None
     st = stats(r, ext)
+    in_cat = {c["name"] for c in r["catalog"] if c["yt_id"]}
+    w = lambda secs_: f"{secs_ / dur * 100:.4f}%"
 
-    def bar(key):
+    def real_lane():
+        """Tracklist real: un tramo por tema, tonos neutros y el titulo escrito encima."""
+        tl = r["tracklist"]
+        cells, k = [], 0
+        first = tl[0]["start"] if tl else dur
+        if first > 0:
+            cells.append(f'<div class="seg gap" style="width:{w(first)}"></div>')
+        for n, t in enumerate(tl):
+            end = tl[n + 1]["start"] if n + 1 < len(tl) else dur
+            cls = "seg " + (("a", "b")[k % 2] if t["name"] in in_cat else "out")
+            k += t["name"] in in_cat
+            label = re.sub(r"\s*\(.*?\)", "", t["title"] or "")
+            cells.append(f'<div class="{cls}" style="width:{w(end - t["start"])}" '
+                         f'title="{html.escape(mmss(t["start"]) + " · " + t["name"])}"><span>{html.escape(label)}</span></div>')
+        return "".join(cells)
+
+    def status_lane(key):
+        """Una casilla por cada 30 s, coloreada por resultado: acierto, error o ID."""
         cells = []
         for row in r["rows"]:
-            n = row[key]
-            c = color.get(n, "#d9d7d7" if n is None else "#888")
-            tip = html.escape(f"{mmss(row['t'])} · {n or 'ID'}")
+            n = row.get(key)
+            if row["truth_known"]:
+                cls = "ok" if n == row["truth"] else ("id" if n is None else "bad")
+            else:
+                cls = "none" if n is None else "bad"
+            tip = f"{mmss(row['t'])} · {n or 'ID'}"
             if key == "pred" and row["conf"]:
                 tip += f" ({row['how']} {row['conf']:.2f})"
-            ok = key != "truth" and row["truth_known"] and n == row["truth"]
-            bad = key != "truth" and n and n != row["truth"]
-            cells.append(f'<div class="c{" bad" if bad else ""}{" ok" if ok else ""}" '
-                         f'style="width:{b / dur * 100:.4f}%;background:{c}" title="{tip}"></div>')
+            cells.append(f'<div class="c {cls}" style="width:{w(b)}" title="{html.escape(tip)}"></div>')
         return "".join(cells)
 
     ticks = "".join(f'<span style="left:{m * 60 / dur * 100:.3f}%">{mmss(m * 60)}</span>'
                     for m in range(0, int(dur // 60) + 1, 10))
-    legend = "".join(f'<li><i style="background:{color[c["name"]]}"></i>{mmss(c["start"])} · {html.escape(c["name"])}'
-                     f'{"" if c["yt_id"] else " <em>(no encontrado)</em>"}</li>' for c in r["catalog"])
-    det = "".join(f"<tr><td>{mmss(s['start'])}</td><td><i style='background:{color.get(s['name'])}'></i>"
-                  f"{html.escape(s['name'])}</td></tr>" for s in r["detected"])
+    det = "".join(f"<tr><td>{mmss(s['start'])}</td><td>{html.escape(s['name'])}</td></tr>" for s in r["detected"])
+    ext_lane = (f'<div class="label">Tracklist externo (CSV) · {st["ext_found"]}/{st["ext_total"]} temas</div>'
+                f'<div class="lane">{status_lane("ext")}</div>') if ext is not None else ""
     return f"""<!doctype html><meta charset="utf-8"><title>Track ID · {html.escape(r['title'])}</title>
 <style>
 body{{font:15px/1.5 system-ui,sans-serif;margin:0;background:#f5f4f4;color:#1d1c1c}}
@@ -374,27 +386,30 @@ body{{font:15px/1.5 system-ui,sans-serif;margin:0;background:#f5f4f4;color:#1d1c
 main{{max-width:1200px;margin:0 auto;padding:28px}} h1{{font-weight:500;margin:0 0 4px}}
 .kpi{{display:flex;gap:16px;margin:20px 0}} .kpi div{{background:#fff;border-radius:14px;padding:14px 20px}}
 .kpi b{{display:block;font-size:30px;font-weight:600}}
-.lane{{display:flex;height:34px;border-radius:8px;overflow:hidden;background:#fff}} .c{{height:100%}}
-.c.bad{{box-shadow:inset 0 -6px #1d1c1c}} .label{{font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 4px}}
+.lane{{display:flex;height:30px;border-radius:8px;overflow:hidden;background:#fff}}
+.lane.real{{height:44px}} .c{{height:100%}}
+.ok{{background:#2ee78d}} .bad{{background:#ff456d}} .id{{background:#bdbbbb}} .none{{background:#fff}}
+.seg{{height:100%;display:flex;align-items:center;overflow:hidden;border-right:1px solid #fff}}
+.seg span{{font-size:11px;line-height:1.1;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.seg.a{{background:#dcdada}} .seg.b{{background:#c4c2c2}} .seg.out{{background:#fff;color:#888;font-style:italic}} .seg.gap{{background:#fff}}
+.label{{font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 4px}}
+.legend{{display:flex;gap:20px;font-size:13px;margin:18px 0 0}} .legend i{{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}}
 .ticks{{position:relative;height:18px;font-size:11px;color:#666}} .ticks span{{position:absolute;transform:translateX(-50%)}}
-ul{{columns:2;padding:0;list-style:none}} li{{margin:3px 0}} i{{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px}}
 table{{border-collapse:collapse;background:#fff;border-radius:14px}} td{{padding:5px 14px}} .muted{{color:#666}}
 </style><div class="strip"></div><main>
 <h1>Track ID para techno</h1>
 <div class="muted">{html.escape(r['title'])} · {mmss(dur)} · embeddings BMAT (attune + hendu) contra un catalogo propio</div>
 <div class="kpi"><div><b>{st['found']}/{st['in_catalog']}</b>temas del catalogo reconocidos en el set</div>
-<div><b>{st['time_acc']:.0%}</b>del tiempo en que suenan, bien identificados</div>
-<div><b>{st['err_id']} + {st['err_wrong']}</b>casillas falladas: ID + tema vecino (transiciones)</div>
-<div><b>{st['outside_id']}/{st['outside']}</b>casillas fuera del catalogo marcadas como ID</div></div>
-<p class="muted">Contexto: /v1/match (indice BMAT) no reconoce ningun tema de este set.{
-    f" Tracklist externo (CSV): {st['ext_found']}/{st['ext_total']} temas, {st['ext_invented']} inventado(s)." if ext is not None else ""}</p>
-<div class="label">Prediccion (raya negra = error, gris = ID)</div><div class="lane">{bar('pred')}</div>
-{f'<div class="label">Tracklist externo (CSV)</div><div class="lane">{bar("ext")}</div>' if ext is not None else ""}
-<div class="label">Tracklist real</div><div class="lane">{bar('truth')}</div>
+<div><b>{st['time_acc']:.0%}</b>del tiempo en que suenan, bien identificados</div></div>
+<div class="legend"><span><i class="ok"></i>acierto</span><span><i class="bad"></i>tema equivocado</span>
+<span><i class="id"></i>"ID" (no se atreve)</span><span class="muted">blanco: tema fuera del catalogo, bien marcado como ID</span></div>
+<div class="label">Tracklist real</div><div class="lane real">{real_lane()}</div>
+<div class="label">Nuestra herramienta</div><div class="lane">{status_lane('pred')}</div>
+{ext_lane}
 <div class="ticks">{ticks}</div>
-<h3>Catalogo / tracklist real</h3><ul>{legend}</ul>
 <h3>Tracklist detectado</h3><table>{det}</table>
-<p class="muted">Umbrales: attune ≥ {r['params']['thr_attune']}, hendu ≥ {r['params']['thr_hendu']}.</p>
+<p class="muted">Casillas de {b} s · umbrales: attune ≥ {r['params']['thr_attune']}, hendu ≥ {r['params']['thr_hendu']}.
+Fallos: {st['err_id']} casillas "ID" y {st['err_wrong']} con el tema vecino, casi todas en transiciones.</p>
 </main>"""
 
 
