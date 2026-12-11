@@ -14,26 +14,6 @@ La web tiene tres pestañas:
 
 **BMAT** detecta qué obras suenan y en qué segundos. **Claude** deduce, a partir de los créditos, si cada obra es una versión, un sample o una coincidencia dudosa. Sin Claude la web funciona, pero sin la historia. Es lo que destapa los samples, porque BMAT no los da como tramo aparte.
 
-## Puesta en marcha
-
-```powershell
-pip install -r requirements.txt
-$env:HACKATHON_TOKEN   = "hk_..."       # BMAT (obligatorio)
-$env:ANTHROPIC_API_KEY = "sk-ant-..."   # Claude (opcional)
-python test_setup.py                    # comprueba las dos claves
-```
-
-Pide las claves a la organización y **nunca las subas al repo**. En macOS/Linux, usa `export` en lugar de `$env:`.
-
-```powershell
-python -m adn.server                      # web en http://localhost:8000
-python -m adn <enlace>                    # análisis en la terminal
-python -m adn compare <enlace> <enlace>   # prueba de paternidad
-python -m adn library                     # árbol genealógico
-```
-
-Los análisis se guardan en `.cache/`, así que un vídeo ya analizado carga al instante y no gasta crédito. El modelo por defecto es `claude-opus-5-5`; para ahorrar, cámbialo con `$env:CLAUDE_MODEL = "claude-sonnet-5-5"`.
-
 ## Cómo leer los números
 
 - **Reconocido el X %**: parte del vídeo en la que BMAT identificó alguna obra. Es cobertura, no fiabilidad.
