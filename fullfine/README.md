@@ -5,7 +5,7 @@ Dos experimentos con los embeddings de BMAT, cada uno con su presentación en es
 Para abrir una presentación desde la raíz:
 
 ```sh
-python presentacion.py            # identidad sonora de Flug
+python presentacion.py flug       # identidad sonora de Flug
 python presentacion.py techno     # Track ID para techno
 python presentacion.py --lista    # todas
 ```

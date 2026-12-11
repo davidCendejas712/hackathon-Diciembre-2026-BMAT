@@ -26,7 +26,7 @@ La web tiene tres pestañas:
 - [La idea](docs/idea.md): qué hemos comprobado con la API y qué falta validar.
 - [Arquitectura](docs/arquitectura.md): flujo, reglas de clasificación y límites de la API de BMAT.
 - [API del backend](docs/api.md): lo que devuelve cada endpoint.
-- [Experimentos de Fullfine](fullfine/README.md): Track ID para techno e identidad sonora de Flug, con sus presentaciones.
+- [Experimentos de Fullfine](fullfine/README.md): Track ID para techno e identidad sonora de Flug. Para abrir sus presentaciones: `python presentacion.py flug` y `python presentacion.py techno`.
 
 ## Claude Code con la clave del equipo
 
