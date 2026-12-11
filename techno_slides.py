@@ -11,7 +11,6 @@ data/<id>/set.mp3 con ruta relativa: abre el HTML desde fullfine/ dentro del rep
 """
 import json
 import re
-import statistics
 from pathlib import Path
 
 from techno_id import evaluate, load_compare, load_reference, match_name
@@ -60,15 +59,6 @@ def build():
                 runs.append([sec, sec + 1, st])
         lanes[key] = runs
 
-    # Cuanto antes (o despues) del corte oficial marcamos cada tema
-    idx = {t["name"]: i for i, t in enumerate(desc)}
-    lead = [d["start"] - ref[idx[d["name"]]]["start"] for d in r["detected"] if d["name"] in idx]
-
-    # Gancho: el momento en que estamos mas seguros (attune, lejos de un corte)
-    def far(row):
-        mid = row["t"] + b / 2
-        return min(abs(mid - t["start"]) for t in ref) > 60
-    best = max((x for x in r["rows"] if x["how"] == "attune" and x["pred"] == x["truth"] and far(x)), key=lambda x: x["conf"])
     found = {x["truth"] for x in r["rows"] if x["truth_known"] and x["pred"] == x["truth"]}
 
     return {
@@ -82,8 +72,7 @@ def build():
                  "name": t["name"], "cat": t["name"] in in_cat} for t in ref],
         "rows": [{"t": x["t"], "pred": x["pred"], "conf": x["conf"]} for x in r["rows"]],
         "bucket": b, "lanes": lanes, "scores": scores,
-        "lead_median": statistics.median(lead),
-        "hook": {"t": best["t"], "name": best["pred"], "conf": best["conf"], "src": f"../data/{VID}/set.mp3"},
+        "audio": f"../data/{VID}/set.mp3",
     }
 
 

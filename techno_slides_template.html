@@ -99,17 +99,6 @@ b { color: var(--text-primary); font-weight: 500; }
     <span id="cover-n"></span> temas mezclados sin pausa.</p>
 </section>
 
-<section class="slide" id="s-hook">
-  <div class="kicker">Antes de empezar</div>
-  <h2>Escucha. ¿Qué suena?</h2>
-  <div><button class="play" id="hook-play"><span class="ico"></span>Escuchar el set en <span id="hook-t"></span></button></div>
-  <div class="grid cols-2" style="margin-top:4vh">
-    <div class="card reveal-card"><h3>API de BMAT (<span class="num">/v1/match</span>)</h3><p><b>Sin resultado.</b> El tema no está en su índice.</p></div>
-    <div class="card reveal-card"><h3>Nuestra herramienta</h3><p id="hook-ours"></p></div>
-  </div>
-  <button class="btn" id="reveal">Revelar</button>
-</section>
-
 <section class="slide">
   <div class="kicker">El problema</div>
   <h2>El índice de BMAT no conoce el techno</h2>
@@ -134,22 +123,13 @@ b { color: var(--text-primary); font-weight: 500; }
 
 <section class="slide">
   <div class="kicker">Resultado</div>
-  <h2 id="res-h"></h2>
-  <svg class="chart" id="timeline" height="230"></svg>
-  <div class="legend"><span><i class="swatch" style="background:var(--ok)"></i>acierto</span>
-    <span><i class="swatch" style="background:var(--bad)"></i>tema equivocado</span>
-    <span><i class="swatch" style="background:var(--id)"></i>«ID», no se atreve</span>
-    <span>blanco: tema fuera del catálogo, bien marcado como «ID»</span></div>
-  <p class="note" id="res-text"></p>
-</section>
-
-<section class="slide">
-  <div class="kicker">Comparación</div>
-  <h2>¿Qué parte del tiempo nombra el tema que suena?</h2>
-  <p style="margin:-2vh 0 2vh">Contra los cortes exactos del álbum oficial del set en Apple Music.</p>
-  <svg class="chart" id="compare" height="270"></svg>
-  <p class="lead note" id="cmp-text"></p>
-  <p class="note" style="font-size:1.9vh" id="cmp-note"></p>
+  <h2>¿Quién acierta qué tema suena?</h2>
+  <p style="margin:-2.5vh 0 2vh">La referencia es el álbum oficial del set en iTunes: cada pista acaba donde cambia el tema.</p>
+  <svg class="chart" id="timeline" height="260"></svg>
+  <div class="legend"><span><i class="swatch" style="background:var(--ok)"></i>acierta</span>
+    <span><i class="swatch" style="background:var(--bad)"></i>se equivoca</span>
+    <span><i class="swatch" style="background:var(--id)"></i>no dice nada</span></div>
+  <p class="lead note" id="res-text"></p>
 </section>
 
 <section class="slide">
@@ -208,13 +188,6 @@ const hover = (node, html) => {
 const C = D.counts, S = Object.fromEntries(D.scores.map(s => [s.key, s]));
 document.getElementById("cover-n").textContent = C.tracks;
 
-/* ---------- Gancho ---------- */
-const H = D.hook, hookStart = H.t + 5;
-document.getElementById("hook-t").textContent = mmss(hookStart);
-document.getElementById("hook-play").onclick = e => play(e.currentTarget, H.src, hookStart);
-document.getElementById("hook-ours").innerHTML = `<b>${H.name}</b><br>similitud <span class="num">${fmt(H.conf)}</span>`;
-document.getElementById("reveal").onclick = () => document.getElementById("s-hook").classList.add("revealed");
-
 /* ---------- Problema ---------- */
 document.getElementById("match").innerHTML = D.match_api.map(m =>
   `<div><div class="big">${m.hits}<span style="color:#bbb"> / ${m.total}</span></div><div class="big-label">${m.name}</div></div>`).join("");
@@ -223,83 +196,48 @@ document.getElementById("match").innerHTML = D.match_api.map(m =>
 document.getElementById("m-cat").innerHTML =
   `Cada tema, buscado y bajado de YouTube: <b>${C.catalog}</b> de ${C.catalog + C.missing}.`;
 
-/* ---------- Línea de tiempo ---------- */
-document.getElementById("res-h").innerHTML = `Encuentra los <span class="num">${C.found}</span> temas del catálogo dentro del set`;
+/* ---------- Línea de tiempo: referencia y tres fuentes ---------- */
 (function timeline() {
   const svg = document.getElementById("timeline");
-  const W = svg.clientWidth || 1300, Hh = 230, left = 230, right = 50, dur = D.duration;
+  const W = svg.clientWidth || 1300, Hh = 260, left = 250, right = 110, dur = D.mix.end + 15;
   svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
   const x = s => left + s / dur * (W - left - right);
-  const rowRef = 20, hRef = 70, rowOurs = 120, hOurs = 44;
-  text(svg, left - 16, rowRef + 32, "Álbum oficial", { "text-anchor": "end", "font-size": 18 });
-  text(svg, left - 16, rowRef + 52, "cortes exactos", { "text-anchor": "end", "font-size": 13, fill: "var(--text-secondary)" });
-  text(svg, left - 16, rowOurs + 28, "Nuestra herramienta", { "text-anchor": "end", "font-size": 18 });
-  let k = 0;
-  D.ref.forEach(t => {
-    const fill = t.cat ? (k++ % 2 ? "#cfcfca" : "#e6e6e1") : "var(--surface-0)";
-    el("rect", { x: x(t.start), y: rowRef, width: x(t.end) - x(t.start) - 1, height: hRef, fill,
-      stroke: t.cat ? "none" : "var(--line)" }, svg);
+  const col = { ok: "var(--ok)", bad: "var(--bad)", id: "var(--id)", none: "var(--id)" };
+  const rowH = 62, laneH = 34;
+  const label = (y, a, b, bold) => {
+    text(svg, left - 16, y + 15, a, { "text-anchor": "end", "font-size": 18, "font-weight": bold ? 700 : 400 });
+    text(svg, left - 16, y + 32, b, { "text-anchor": "end", "font-size": 12, fill: "var(--text-secondary)" });
+  };
+  // Referencia: un bloque por tema
+  label(6, "iTunes", "álbum oficial · referencia");
+  D.ref.forEach((t, k) => el("rect", { x: x(t.start), y: 6, width: Math.max(x(t.end) - x(t.start) - 1.5, 0.5), height: laneH,
+    fill: k % 2 ? "#bdbdb8" : "#dcdcd7" }, svg));
+  const lanes = [["desc", "YouTube", "tracklist de la descripción"], ["ext", "TrackID", "identificador automático"],
+                 ["ours", "Nosotros", "embeddings BMAT"]];
+  lanes.forEach(([key, a, b], r) => {
+    const y = 6 + (r + 1) * rowH;
+    label(y, a, b, key === "ours");
+    D.lanes[key].forEach(([s0, s1, st]) => el("rect", { x: x(s0), y, width: Math.max(x(s1) - x(s0), 0.5), height: laneH, fill: col[st] }, svg));
+    text(svg, W - right + 16, y + 26, pc(S[key].ok), { "font-family": "IBM Plex Mono, monospace", "font-size": 24,
+      "font-weight": key === "ours" ? 700 : 500 });
   });
-  const col = { ok: "var(--ok)", bad: "var(--bad)", id: "var(--id)", none: "var(--surface-0)" };
-  el("rect", { x: left, y: rowOurs, width: W - left - right, height: hOurs, fill: "var(--surface-0)", stroke: "var(--line)" }, svg);
-  D.lanes.ours.forEach(([a, b, s]) => el("rect", { x: x(a), y: rowOurs, width: Math.max(x(b) - x(a), 0.5), height: hOurs, fill: col[s] }, svg));
-  for (let m = 0; m <= dur / 60; m += 15) {
-    text(svg, x(m * 60), Hh - 14, mmss(m * 60), { "text-anchor": "middle", class: "tick", fill: "var(--text-secondary)" });
-  }
-  const hit = el("rect", { x: left, y: rowRef, width: W - left - right, height: rowOurs + hOurs - rowRef, fill: "transparent", style: "cursor:pointer" }, svg);
+  text(svg, W - right + 16, 30, "acierto", { "font-size": 13, fill: "var(--text-secondary)" });
+  for (let m = 0; m <= dur / 60; m += 15)
+    text(svg, x(m * 60), Hh - 8, mmss(m * 60), { "text-anchor": "middle", class: "tick", fill: "var(--text-secondary)" });
+  const hit = el("rect", { x: left, y: 0, width: W - left - right, height: 6 + 4 * rowH, fill: "transparent", style: "cursor:pointer" }, svg);
   const at = e => {
-    const r = svg.getBoundingClientRect(), s = ((e.clientX - r.left) * W / r.width - left) / (W - left - right) * dur;
-    return Math.max(0, Math.min(dur, s));
+    const rc = svg.getBoundingClientRect();
+    return Math.max(0, Math.min(dur, ((e.clientX - rc.left) * W / rc.width - left) / (W - left - right) * dur));
   };
   hover(hit, e => {
     const s = at(e), t = D.ref.find(t => t.start <= s && s < t.end), row = D.rows[Math.min(Math.floor(s / D.bucket), D.rows.length - 1)];
-    return `<span class="s">${mmss(s)}</span><br>Suena: <b>${t ? t.name : "fuera del mix"}</b><br>` +
-           `Nuestra herramienta: <b>${row.pred || "ID"}</b>${row.conf ? ` <span class="s">(${fmt(row.conf)})</span>` : ""}` +
+    return `<span class="s">${mmss(s)}</span><br>Suena: <b>${t ? t.name : "—"}</b><br>Nosotros: <b>${row.pred || "nada"}</b>` +
            `<br><span class="s">Clic para escuchar</span>`;
   });
-  hit.addEventListener("click", e => play(null, D.hook.src, at(e)));
+  hit.addEventListener("click", e => play(null, D.audio, at(e)));
   document.getElementById("res-text").innerHTML =
-    `Acierta el <b>${pc(S.ours.ok)}</b> del tiempo. Los fallos caen en los cambios: marca cada tema unos ` +
-    `<b class="num">${Math.round(-D.lead_median)}&nbsp;s</b> antes del corte oficial, cuando empieza a entrar en la mezcla. ` +
-    `Clic en la línea para escuchar ese momento.`;
-})();
-
-/* ---------- Comparación ---------- */
-(function compare() {
-  const svg = document.getElementById("compare");
-  const W = svg.clientWidth || 1300, Hh = 270, left = 300, right = 30, rowH = 76, barH = 34;
-  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
-  const x = v => left + v * (W - left - right);
-  const order = ["desc", "ours", "ext"], fill = { ok: "var(--ok)", id: "var(--id)", bad: "var(--bad)" };
-  const label = { ok: "acierto", id: "sin respuesta", bad: "error" };
-  const note = { desc: "la escribe quien grabó el set", ours: "embeddings BMAT + catálogo propio", ext: "tracklist generado por un servicio de ID" };
-  order.forEach((key, i) => {
-    const s = S[key], y = 14 + i * rowH, g = el("g", {}, svg);
-    text(g, left - 18, y + 16, s.name, { "text-anchor": "end", "font-size": 19, "font-weight": key === "ours" ? 700 : 400 });
-    text(g, left - 18, y + 36, note[key], { "text-anchor": "end", "font-size": 13, fill: "var(--text-secondary)" });
-    let x0 = 0;
-    for (const part of ["ok", "id", "bad"]) {
-      const v = s[part] + (part === "id" ? (s.none || 0) : 0);
-      el("rect", { x: x(x0), y, width: Math.max(x(x0 + v) - x(x0) - 1, 0), height: barH, fill: fill[part] }, g);
-      if (v > 0.06) text(g, x(x0) + 8, y + 23, pc(v), { "font-family": "IBM Plex Mono, monospace", "font-size": 16,
-        fill: part === "ok" ? "#fff" : "var(--text-primary)" });
-      x0 += v;
-    }
-    el("rect", { x: 0, y: y - 8, width: W, height: rowH - 6, fill: "transparent" }, g);
-    hover(g, `<b>${s.name}</b><br>` + ["ok", "id", "bad"].map(p => `${label[p]}: <b>${pc(s[p] + (p === "id" ? (s.none || 0) : 0))}</b>`).join("<br>"));
-  });
-  const leg = el("g", {}, svg);
-  ["ok", "id", "bad"].forEach((p, j) => {
-    el("rect", { x: left + j * 170, y: Hh - 24, width: 14, height: 14, rx: 3, fill: fill[p] }, leg);
-    text(leg, left + j * 170 + 22, Hh - 12, label[p], { "font-size": 14, fill: "var(--text-secondary)" });
-  });
-  document.getElementById("cmp-text").innerHTML =
-    `La descripción es el techo. Frente a un identificador automático, nombramos el tema mucho más tiempo ` +
-    `(<b>${pc(S.ours.ok)}</b> frente a ${pc(S.ext.ok)}), a cambio de fallar algo más (${pc(S.ours.bad)} frente a ${pc(S.ext.bad)}).`;
-  document.getElementById("cmp-note").innerHTML =
-    `Cómo sabemos la verdad: en el álbum, cada pista acaba donde cambia el tema. Localizamos sus ${D.apple.previews} previews en el set ` +
-    `(${D.apple.agree} coinciden a ±2 s, desfase +${String(D.apple.offset).replace(".", ",")} s). Segundo a segundo y solo donde suena un tema del catálogo; ` +
-    `en los 30 s a cada lado de un corte suenan dos temas y cuentan los dos.`;
+    `TrackID no se equivoca casi nunca, pero calla el ${pc(S.ext.id)} del tiempo. ` +
+    `<b>Nosotros nombramos el tema el ${pc(S.ours.ok)} del tiempo</b>; los fallos, en los cambios de tema.`;
 })();
 
 /* ---------- Conclusiones ---------- */
