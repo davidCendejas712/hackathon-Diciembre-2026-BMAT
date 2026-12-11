@@ -7,7 +7,7 @@ embeddings de cada trozo del set con los de cada tema original.
 Uso:
     uv run --env-file .env techno_id.py GJkuTx1DQzg
 
-Salida: data/<id>/result.json y reports/<id>.html (linea de tiempo + % de acierto).
+Salida: data/<id>/result.json y fullfine/<id>.html (linea de tiempo + % de acierto).
 """
 import argparse
 import csv
@@ -32,7 +32,7 @@ PRESETS = ("attune", "hendu")
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 CAT = DATA / "cat"
-REPORTS = ROOT / "reports"
+REPORTS = ROOT / "fullfine"
 
 TIME_RE = r"(\d{1,2}:\d{2}(?::\d{2})?)"
 TRACK_RE = re.compile(rf"^\s*{TIME_RE}\s*[-–|]?\s*(.+?)\s+[-–]\s+(.+?)\s*$")

@@ -60,12 +60,12 @@ Cómo funciona:
 2. Busca y descarga con yt-dlp el set y cada tema (la API rechaza audios de más de 100 MB).
 3. Pide embeddings `attune` (huella fina, 0,5 s) y `hendu` (obra, 10 s) de trozos de 60 s del set y de cada tema.
 4. Por cada casilla de 30 s del set, el tema con mayor similitud (attune primero, hendu si no llega al umbral; si ninguno, "ID").
-5. Compara con el tracklist real y escribe `reports/<id>.html` (línea de tiempo y % de acierto) y `data/<id>/result.json`.
+5. Compara con el tracklist real y escribe `fullfine/<id>.html` (línea de tiempo y % de acierto) y `data/<id>/result.json`.
 
 Comparar con otro tracklist (CSV `Start,End,Artist,Title`) sin volver a llamar a la API:
 
 ```sh
-uv run --env-file .env techno_id.py GJkuTx1DQzg --render-only --compare reports/GJkuTx1DQzg.external.csv
+uv run --env-file .env techno_id.py GJkuTx1DQzg --render-only --compare fullfine/GJkuTx1DQzg.external.csv
 ```
 
 Necesita `yt-dlp` y `ffmpeg`. Audio y embeddings se cachean en `data/` (ignorado por git).
