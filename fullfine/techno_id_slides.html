@@ -1,72 +1,332 @@
 <!doctype html>
-<html lang="es"><meta charset="utf-8"><title>Track ID para techno · Hackathon UPF–BMAT</title>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Track ID para techno · embeddings BMAT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--blue:#395fff;--violet:#9d3abb;--pink:#ff456d;--yellow:#f9c433;--green:#2ee78d;--cyan:#1fcfed;--ink:#1d1c1c;--muted:#5a5858;--bg:#f5f4f4}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Poppins,"Helvetica Neue",Arial,sans-serif;overflow:hidden}
-.strip{position:fixed;top:0;left:0;right:0;height:8px;background:linear-gradient(90deg,#395fff,#9d3abb 19%,#ff456d 39%,#f9c433 61%,#2ee78d 81%,#1fcfed)}
-section{position:absolute;inset:0;padding:7vh 8vw 6vh;display:none;flex-direction:column;justify-content:center}
-section.on{display:flex}
-.kicker{font-size:1.6vh;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:1.5vh}
-h1{font-weight:500;font-size:7.5vh;line-height:1.05;margin:0 0 2vh;letter-spacing:-.02em}
-h2{font-weight:500;font-size:5vh;line-height:1.1;margin:0 0 4vh}
-p,li{font-size:2.6vh;line-height:1.5}
-.lead{font-size:3vh;font-weight:300;max-width:70vw}
-.hl{font-weight:700;background:linear-gradient(90deg,#395fff,#9d3abb);-webkit-background-clip:text;background-clip:text;color:transparent}
-.warm{font-weight:700;background:linear-gradient(90deg,#ff456d,#9d3abb);-webkit-background-clip:text;background-clip:text;color:transparent}
-.grid{display:grid;gap:2.5vh 2vw}
-.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
-.card{background:#fff;border-radius:2vh;padding:3vh 2vw}
-.card b.n{display:block;font-size:7vh;font-weight:600;line-height:1;margin-bottom:1vh}
-.card p{margin:0;font-size:2.2vh}
-.card h3{margin:0 0 1vh;font-size:2.6vh;font-weight:600}
-.bad b.n{color:var(--pink)} .good b.n{color:var(--blue)}
-.step{position:relative;padding-top:6vh}
-.step:before{content:attr(data-n);position:absolute;top:0;left:0;width:4.6vh;height:4.6vh;border-radius:50%;background:var(--blue);color:#fff;font-weight:600;font-size:2.4vh;display:flex;align-items:center;justify-content:center}
-.muted{color:var(--muted)} .small{font-size:2vh}
-iframe{flex:1;border:0;border-radius:2vh;background:#fff;width:100%}
-.foot{position:fixed;bottom:2.4vh;left:8vw;right:8vw;display:flex;justify-content:space-between;font-size:1.6vh;color:var(--muted)}
-ul{margin:0;padding-left:1.2em} li{margin:.6vh 0}
+:root {
+  color-scheme: light;
+  --surface-0: #ffffff;
+  --surface-1: #f6f6f4;
+  --line: #e4e4e0;
+  --grid: #ececea;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --ours: #f47230;
+  --desc: #257de0;
+  --ext: #9a9a9a;
+  --ok: #00b894;
+  --bad: #e5484d;
+  --id: #d3d3cf;
+  --sans: "Space Grotesk", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--surface-0); color: var(--text-primary);
+  font-family: var(--sans); overflow: hidden; }
+.slide { position: absolute; inset: 0; padding: 8vh 8vw 10vh; display: flex; flex-direction: column;
+  justify-content: center; opacity: 0; pointer-events: none; transform: translateY(12px);
+  transition: opacity .35s ease, transform .35s ease; }
+.slide.on { opacity: 1; pointer-events: auto; transform: none; }
+.kicker { font-family: var(--mono); font-size: 1.6vh; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--text-secondary); margin-bottom: 2.2vh; }
+h1 { font-size: 8vh; line-height: 1.02; margin: 0 0 3.5vh; font-weight: 700; letter-spacing: -.025em; max-width: 18ch; }
+h2 { font-size: 5.2vh; line-height: 1.08; margin: 0 0 4vh; font-weight: 700; letter-spacing: -.02em; max-width: 26ch; }
+p { font-size: 2.6vh; line-height: 1.45; color: var(--text-secondary); max-width: 64ch; margin: 0; }
+b { color: var(--text-primary); font-weight: 500; }
+.lead { font-size: 3vh; color: var(--text-primary); }
+.num { font-family: var(--mono); }
+.dot { display: inline-block; width: 1.4vh; height: 1.4vh; border-radius: 50%; margin: 0 .6vh 0 .2vh; vertical-align: .1vh; }
+.foot { position: absolute; left: 8vw; right: 8vw; bottom: 3.5vh; display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 1.4vh; color: #999; }
+.grid { display: grid; gap: 2.4vw; }
+.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.cols-2 { grid-template-columns: 1fr 1fr; }
+.card { background: var(--surface-1); border-radius: 14px; padding: 3vh 1.8vw; }
+.card h3 { margin: 0 0 1vh; font-size: 2.7vh; font-weight: 500; }
+.card p { font-size: 2.1vh; }
+.big { font-family: var(--mono); font-size: 7vh; font-weight: 500; line-height: 1; letter-spacing: -.03em; }
+.big-label { font-size: 2vh; color: var(--text-secondary); margin-top: 1vh; }
+.stats { display: flex; gap: 6vw; margin-top: 5vh; }
+.note { margin-top: 3vh; }
+
+.play { appearance: none; border: 1px solid var(--line); background: var(--surface-0); color: var(--text-primary);
+  border-radius: 999px; padding: 1.1vh 1.8vh; font: 500 1.9vh var(--sans); cursor: pointer; display: inline-flex;
+  align-items: center; gap: 1vh; transition: border-color .15s; }
+.play:hover { border-color: #999; }
+.play .ico { width: 0; height: 0; border-left: 1.3vh solid currentColor; border-top: .8vh solid transparent;
+  border-bottom: .8vh solid transparent; flex: none; }
+.play.playing { border-color: var(--text-primary); }
+.play.playing .ico { width: 1.2vh; height: 1.3vh; border: 0; border-left: .4vh solid currentColor; border-right: .4vh solid currentColor; }
+
+.quiz { display: flex; gap: 2vw; }
+.quiz .card { flex: 1; display: flex; flex-direction: column; gap: 2vh; align-items: flex-start; border: 2px solid transparent; }
+.quiz .n { font-family: var(--mono); font-size: 6vh; color: #aaa; line-height: 1; }
+.quiz .reveal { min-height: 6vh; font-size: 1.9vh; color: var(--text-secondary); opacity: 0; transition: opacity .3s; }
+.revealed .quiz .reveal { opacity: 1; }
+.revealed .quiz .card.odd { border-color: var(--text-primary); }
+.btn { appearance: none; border: 0; background: var(--text-primary); color: var(--surface-0); border-radius: 999px;
+  padding: 1.3vh 2.6vh; font: 500 2vh var(--sans); cursor: pointer; margin-top: 3vh; align-self: flex-start; }
+
+.chart { width: 100%; }
+.tick { fill: var(--text-secondary); font-size: 13px; font-family: var(--mono); }
+.tip { position: fixed; pointer-events: none; background: var(--surface-0); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 11px; font-size: 13px; line-height: 1.4; color: var(--text-primary);
+  max-width: 320px; opacity: 0; transition: opacity .1s; z-index: 9; box-shadow: 0 6px 24px #0002; }
+.tip .s { color: var(--text-secondary); }
+.legend { display: flex; gap: 2.4vw; font-size: 1.9vh; color: var(--text-secondary); margin-top: 1.4vh; }
+
+.flow { display: flex; align-items: stretch; gap: 1.2vw; }
+.flow .card { flex: 1; }
+.flow .arrow { align-self: center; color: #bbb; font-size: 4vh; }
+
+#progress { position: fixed; left: 0; bottom: 0; height: 3px; background: var(--text-primary); transition: width .35s; }
+#hint { position: fixed; right: 2vw; top: 2vh; font-family: var(--mono); font-size: 1.3vh; color: #aaa; }
+.reveal-card { opacity: 0; transition: opacity .3s; }
+.revealed .reveal-card { opacity: 1; }
+.swatch { display:inline-block; width:1.6vh; height:1.6vh; border-radius:3px; margin-right:.7vh; vertical-align:-.2vh; }
 </style>
-<div class="strip"></div>
+</head>
+<body>
 
-<section class="on">
-  <div class="kicker">Hackathon UPF–BMAT Chair on AI &amp; Music · 11·12·2026</div>
-  <h1>Track ID para <span class="hl">techno</span></h1>
-  <p class="lead">Qué suena en un DJ set de techno, minuto a minuto.</p>
-  <p class="muted small">Demo: Amelie Lens en el Atomium (Cercle) · 1h46m</p>
+<section class="slide">
+  <div class="kicker">Hackathon UPF–BMAT · AI &amp; Music · Diciembre 2026</div>
+  <h1>¿Qué tema está sonando?</h1>
+  <p class="lead">Track ID para sets de techno con los embeddings de BMAT. Demo: <b>Amelie Lens en Cercle</b>,
+    <span id="cover-n"></span> temas mezclados sin pausa.</p>
 </section>
 
-<section>
+<section class="slide" id="s-hook">
+  <div class="kicker">Antes de empezar</div>
+  <h2>Escucha. ¿Qué suena?</h2>
+  <div><button class="play" id="hook-play"><span class="ico"></span>Escuchar el set en <span id="hook-t"></span></button></div>
+  <div class="grid cols-2" style="margin-top:4vh">
+    <div class="card reveal-card"><h3>API de BMAT (<span class="num">/v1/match</span>)</h3><p><b>Sin resultado.</b> El tema no está en su índice.</p></div>
+    <div class="card reveal-card"><h3>Nuestra herramienta</h3><p id="hook-ours"></p></div>
+  </div>
+  <button class="btn" id="reveal">Revelar</button>
+</section>
+
+<section class="slide">
   <div class="kicker">El problema</div>
-  <h2>La API de BMAT <span class="warm">no reconoce el techno</span></h2>
-  <div class="grid g2" style="max-width:60vw">
-    <div class="card bad"><b class="n">0</b><p>temas reconocidos en dos sets de techno</p></div>
+  <h2>El índice de BMAT no conoce el techno</h2>
+  <p>Trozos de 60 s pasados por <span class="num">/v1/match</span>: ¿cuántos devuelven el tema correcto?</p>
+  <div class="stats" id="match"></div>
+  <p class="lead note">Sellos pequeños, inéditos, vinilo: no están en el índice. <b>Pero el modelo sí sabe escuchar.</b></p>
+</section>
+
+<section class="slide">
+  <div class="kicker">Método</div>
+  <h2>Un catálogo propio y el oído de BMAT</h2>
+  <div class="flow">
+    <div class="card"><h3>Tracklist</h3><p>De la descripción del vídeo.</p></div>
+    <div class="arrow">→</div>
+    <div class="card"><h3>Catálogo</h3><p id="m-cat"></p></div>
+    <div class="arrow">→</div>
+    <div class="card"><h3>BMAT</h3><p>Embeddings del set y de cada tema. Cerca = suena igual.</p></div>
+    <div class="arrow">→</div>
+    <div class="card"><h3>Cada 30 s</h3><p>El tema más parecido, o <b>«ID»</b> si ninguno se parece lo bastante.</p></div>
   </div>
 </section>
 
-<section>
-  <div class="kicker">La idea</div>
-  <h2>Pero sus <span class="hl">embeddings</span> sí funcionan, con un catálogo propio</h2>
-  <div class="grid g2">
-    <div class="card good"><b class="n">22/22</b><p>temas del catálogo encontrados dentro del set</p></div>
-    <div class="card good"><b class="n">77%</b><p>del tiempo, bien identificados</p></div>
-  </div>
-  <p style="margin-top:3vh">Medido contra los cortes exactos del álbum oficial (Apple Music). Un identificador automático se queda en el <b>56%</b>. Lo que no conoce lo marca como <b>“ID”</b>.</p>
+<section class="slide">
+  <div class="kicker">Resultado</div>
+  <h2 id="res-h"></h2>
+  <svg class="chart" id="timeline" height="230"></svg>
+  <div class="legend"><span><i class="swatch" style="background:var(--ok)"></i>acierto</span>
+    <span><i class="swatch" style="background:var(--bad)"></i>tema equivocado</span>
+    <span><i class="swatch" style="background:var(--id)"></i>«ID», no se atreve</span>
+    <span>blanco: tema fuera del catálogo, bien marcado como «ID»</span></div>
+  <p class="note" id="res-text"></p>
 </section>
 
-<section>
-  <div class="kicker">Demo</div>
-  <iframe src="GJkuTx1DQzg.html" title="Informe Track ID"></iframe>
-  <p style="margin:2vh 0 0">Siguiente: un catálogo por <b>sellos</b> para usarlo sin conocer el tracklist.</p>
+<section class="slide">
+  <div class="kicker">Comparación</div>
+  <h2>¿Qué parte del tiempo nombra el tema que suena?</h2>
+  <p style="margin:-2vh 0 2vh">Contra los cortes exactos del álbum oficial del set en Apple Music.</p>
+  <svg class="chart" id="compare" height="270"></svg>
+  <p class="lead note" id="cmp-text"></p>
+  <p class="note" style="font-size:1.9vh" id="cmp-note"></p>
 </section>
 
-<div class="foot"><span>Track ID para techno · embeddings BMAT</span><span id="pg"></span></div>
+<section class="slide">
+  <div class="kicker">Conclusiones</div>
+  <h1 style="max-width:22ch">BMAT oye el techno.<br>Le falta catálogo.</h1>
+  <p class="lead" id="concl"></p>
+</section>
+
+<div class="foot"><span>Track ID para techno · embeddings BMAT</span><span id="pageno"></span></div>
+<div id="progress"></div>
+<div id="hint">← → navegar · F pantalla completa</div>
+<div class="tip" id="tip"></div>
+
 <script>
-const s=[...document.querySelectorAll("section")];let i=0;
-const show=n=>{i=Math.max(0,Math.min(s.length-1,n));s.forEach((x,k)=>x.classList.toggle("on",k===i));document.getElementById("pg").textContent=`${i+1} / ${s.length}`};
-addEventListener("keydown",e=>{if(["ArrowRight","PageDown"," "].includes(e.key))show(i+1);if(["ArrowLeft","PageUp"].includes(e.key))show(i-1)});
-addEventListener("click",e=>{if(e.target.tagName!=="IFRAME")show(e.clientX>innerWidth/3?i+1:i-1)});
-show(0);
+const D = {"title": "Amelie Lens at Atomium in Brussels, Belgium for Cercle", "duration": 6361.002104, "mix": {"start": 21.3, "end": 5634.4}, "counts": {"tracks": 26, "catalog": 22, "found": 22, "missing": 2, "unknown": 2}, "match_api": [{"name": "Set de Amelie Lens (Cercle)", "hits": 0, "total": 21}, {"name": "Set de vinilo", "hits": 0, "total": 17}], "apple": {"offset": 21.3, "agree": 22, "previews": 26}, "ref": [{"start": 21.3, "end": 236.4, "title": "Man Over Machine", "name": "Amelie Lens - Man Over Machine", "cat": true}, {"start": 236.4, "end": 399.0, "title": "Temptation", "name": "Frazi.er - Temptation", "cat": true}, {"start": 399.0, "end": 610.1, "title": "Storm", "name": "Amelie Lens - Storm", "cat": true}, {"start": 610.1, "end": 790.6, "title": "Closer", "name": "Giovanni Carozza - Closer", "cat": true}, {"start": 790.6, "end": 1063.0, "title": "Sinner", "name": "Farrago - Sinner", "cat": true}, {"start": 1063.0, "end": 1178.1, "title": "ID", "name": "Flug - ID", "cat": false}, {"start": 1178.1, "end": 1406.8, "title": "Zenith", "name": "Milo Spykers - Zenith", "cat": true}, {"start": 1406.8, "end": 1621.8, "title": "Bassface", "name": "A*S*Y*S - Bassface", "cat": true}, {"start": 1621.8, "end": 1885.2, "title": "Elements", "name": "Tobias Lueke - Elements", "cat": true}, {"start": 1885.2, "end": 2078.6, "title": "Bloodshed", "name": "Airod - Bloodshed", "cat": true}, {"start": 2078.6, "end": 2356.3, "title": "Strom der Welt", "name": "KlangKuenstler - Strom der Welt", "cat": true}, {"start": 2356.3, "end": 2485.2, "title": "Sissel & Bass", "name": "Peder Mannerfelt ft. Sissel Wincent - Sissel & Bass (Perc Remix)", "cat": true}, {"start": 2485.2, "end": 2705.6, "title": "Solace", "name": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "cat": true}, {"start": 2705.6, "end": 2985.0, "title": "Nasty Boys", "name": "Regal - Nasty Boys", "cat": true}, {"start": 2985.0, "end": 3149.8, "title": "Fury", "name": "Airod - Fury", "cat": true}, {"start": 3149.8, "end": 3429.3, "title": "Razor", "name": "KlangKuenstler - Razor", "cat": true}, {"start": 3429.3, "end": 3746.1, "title": "Look What Your Love Has Done To Me", "name": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "cat": true}, {"start": 3746.1, "end": 3943.0, "title": "Chained To A Dead Camel", "name": "Clouds - Chained To A Dead Camel", "cat": true}, {"start": 3943.0, "end": 4088.1, "title": "Es Schallt Die Ewigkeit", "name": "Rommwick - Es Schallt Die Ewigkeit (Gonzo MDF Remix)", "cat": false}, {"start": 4088.1, "end": 4347.9, "title": "Leiser Zorn", "name": "SHDW & Obscure Shape - Leiser Zorn", "cat": true}, {"start": 4347.9, "end": 4574.9, "title": "Fallen Angels", "name": "Airod - Fallen Angels", "cat": true}, {"start": 4574.9, "end": 4788.2, "title": "Bound", "name": "Tobias Lueke - Bound", "cat": true}, {"start": 4788.2, "end": 4930.4, "title": "ID", "name": "ID - ID", "cat": false}, {"start": 4930.4, "end": 5195.2, "title": "Aberrant", "name": "DurtysoxXx & Optimuss - Aberrant", "cat": false}, {"start": 5195.2, "end": 5386.4, "title": "Avalanches Of Compromise", "name": "Mehen - Avalanches Of Compromise", "cat": true}, {"start": 5386.4, "end": 5634.4, "title": "Sparkling System", "name": "Trym - Sparkling System", "cat": true}], "rows": [{"t": 0, "pred": "Amelie Lens - Man Over Machine", "conf": 0.8161125779151917}, {"t": 30, "pred": "Amelie Lens - Man Over Machine", "conf": 0.8981868028640747}, {"t": 60, "pred": "Amelie Lens - Man Over Machine", "conf": 0.8801596164703369}, {"t": 90, "pred": "Amelie Lens - Man Over Machine", "conf": 0.8703523278236389}, {"t": 120, "pred": "Amelie Lens - Man Over Machine", "conf": 0.7778122425079346}, {"t": 150, "pred": "Amelie Lens - Man Over Machine", "conf": 0.6650373935699463}, {"t": 180, "pred": "Frazi.er - Temptation", "conf": 0.7430503964424133}, {"t": 210, "pred": "Frazi.er - Temptation", "conf": 0.7925446033477783}, {"t": 240, "pred": "Frazi.er - Temptation", "conf": 0.8023130893707275}, {"t": 270, "pred": "Frazi.er - Temptation", "conf": 0.7950629591941833}, {"t": 300, "pred": "Frazi.er - Temptation", "conf": 0.785891592502594}, {"t": 330, "pred": null, "conf": null}, {"t": 360, "pred": "Amelie Lens - Storm", "conf": 0.7231928706169128}, {"t": 390, "pred": "Amelie Lens - Storm", "conf": 0.7686800360679626}, {"t": 420, "pred": "Amelie Lens - Storm", "conf": 0.7085561156272888}, {"t": 450, "pred": null, "conf": null}, {"t": 480, "pred": null, "conf": null}, {"t": 510, "pred": null, "conf": null}, {"t": 540, "pred": "Giovanni Carozza - Closer", "conf": 0.8087959885597229}, {"t": 570, "pred": "Giovanni Carozza - Closer", "conf": 0.91670823097229}, {"t": 600, "pred": "Giovanni Carozza - Closer", "conf": 0.8713308572769165}, {"t": 630, "pred": "Giovanni Carozza - Closer", "conf": 0.8736018538475037}, {"t": 660, "pred": "Giovanni Carozza - Closer", "conf": 0.8871315121650696}, {"t": 690, "pred": "Giovanni Carozza - Closer", "conf": 0.8533103466033936}, {"t": 720, "pred": "Farrago - Sinner", "conf": 0.7822783589363098}, {"t": 750, "pred": "Farrago - Sinner", "conf": 0.8200815320014954}, {"t": 780, "pred": "Farrago - Sinner", "conf": 0.9213657975196838}, {"t": 810, "pred": "Farrago - Sinner", "conf": 0.9179969429969788}, {"t": 840, "pred": "Farrago - Sinner", "conf": 0.864351749420166}, {"t": 870, "pred": "Farrago - Sinner", "conf": 0.8169781565666199}, {"t": 900, "pred": "Farrago - Sinner", "conf": 0.7561271786689758}, {"t": 930, "pred": "Farrago - Sinner", "conf": 0.8867486119270325}, {"t": 960, "pred": null, "conf": null}, {"t": 990, "pred": null, "conf": null}, {"t": 1020, "pred": "Giovanni Carozza - Closer", "conf": 0.6587072610855103}, {"t": 1050, "pred": "Giovanni Carozza - Closer", "conf": null}, {"t": 1080, "pred": "Giovanni Carozza - Closer", "conf": 0.6699023842811584}, {"t": 1110, "pred": null, "conf": null}, {"t": 1140, "pred": null, "conf": null}, {"t": 1170, "pred": "Milo Spykers - Zenith", "conf": 0.6489902138710022}, {"t": 1200, "pred": "Milo Spykers - Zenith", "conf": null}, {"t": 1230, "pred": "Milo Spykers - Zenith", "conf": 0.6625632047653198}, {"t": 1260, "pred": "Milo Spykers - Zenith", "conf": null}, {"t": 1290, "pred": "Milo Spykers - Zenith", "conf": 0.6475051045417786}, {"t": 1320, "pred": null, "conf": null}, {"t": 1350, "pred": null, "conf": null}, {"t": 1380, "pred": "A*S*Y*S - Bassface", "conf": 0.8955426812171936}, {"t": 1410, "pred": "A*S*Y*S - Bassface", "conf": 0.8844667077064514}, {"t": 1440, "pred": "A*S*Y*S - Bassface", "conf": 0.9100305438041687}, {"t": 1470, "pred": "A*S*Y*S - Bassface", "conf": 0.9096035361289978}, {"t": 1500, "pred": "A*S*Y*S - Bassface", "conf": 0.8928632140159607}, {"t": 1530, "pred": "A*S*Y*S - Bassface", "conf": 0.8676825761795044}, {"t": 1560, "pred": "A*S*Y*S - Bassface", "conf": null}, {"t": 1590, "pred": "A*S*Y*S - Bassface", "conf": 0.6620848178863525}, {"t": 1620, "pred": "Tobias Lueke - Elements", "conf": 0.8736240863800049}, {"t": 1650, "pred": "Tobias Lueke - Elements", "conf": 0.8863902688026428}, {"t": 1680, "pred": "Tobias Lueke - Elements", "conf": 0.8889610171318054}, {"t": 1710, "pred": "Tobias Lueke - Elements", "conf": 0.8142661452293396}, {"t": 1740, "pred": "Tobias Lueke - Elements", "conf": 0.8803222179412842}, {"t": 1770, "pred": "Tobias Lueke - Elements", "conf": 0.7886828184127808}, {"t": 1800, "pred": null, "conf": null}, {"t": 1830, "pred": "Airod - Bloodshed", "conf": 0.6533086895942688}, {"t": 1860, "pred": "Airod - Bloodshed", "conf": 0.7038893699645996}, {"t": 1890, "pred": "Airod - Bloodshed", "conf": 0.7872625589370728}, {"t": 1920, "pred": "Airod - Bloodshed", "conf": 0.8268420696258545}, {"t": 1950, "pred": "Airod - Bloodshed", "conf": 0.799059271812439}, {"t": 1980, "pred": "Airod - Bloodshed", "conf": 0.7287575602531433}, {"t": 2010, "pred": "Airod - Bloodshed", "conf": 0.7003706097602844}, {"t": 2040, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.7344010472297668}, {"t": 2070, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.8707476258277893}, {"t": 2100, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.8647977709770203}, {"t": 2130, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.8587400317192078}, {"t": 2160, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.822797417640686}, {"t": 2190, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.8204934597015381}, {"t": 2220, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.8179199695587158}, {"t": 2250, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.7728395462036133}, {"t": 2280, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.7569966912269592}, {"t": 2310, "pred": "Peder Mannerfelt ft. Sissel Wincent - Sissel & Bass (Perc Remix)", "conf": 0.7019151449203491}, {"t": 2340, "pred": "Peder Mannerfelt ft. Sissel Wincent - Sissel & Bass (Perc Remix)", "conf": 0.8340225219726562}, {"t": 2370, "pred": "Peder Mannerfelt ft. Sissel Wincent - Sissel & Bass (Perc Remix)", "conf": 0.7978906035423279}, {"t": 2400, "pred": "Peder Mannerfelt ft. Sissel Wincent - Sissel & Bass (Perc Remix)", "conf": 0.7819655537605286}, {"t": 2430, "pred": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "conf": 0.8219178318977356}, {"t": 2460, "pred": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "conf": 0.9325466752052307}, {"t": 2490, "pred": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "conf": 0.9386605620384216}, {"t": 2520, "pred": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "conf": 0.93757563829422}, {"t": 2550, "pred": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "conf": 0.9253175258636475}, {"t": 2580, "pred": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "conf": 0.9067337512969971}, {"t": 2610, "pred": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "conf": 0.7569727301597595}, {"t": 2640, "pred": "Regal - Nasty Boys", "conf": 0.6319262385368347}, {"t": 2670, "pred": "Regal - Nasty Boys", "conf": 0.8026922941207886}, {"t": 2700, "pred": "Regal - Nasty Boys", "conf": 0.8322526812553406}, {"t": 2730, "pred": "Regal - Nasty Boys", "conf": 0.7832700610160828}, {"t": 2760, "pred": "Regal - Nasty Boys", "conf": 0.8616334199905396}, {"t": 2790, "pred": "Regal - Nasty Boys", "conf": 0.7873516082763672}, {"t": 2820, "pred": "Regal - Nasty Boys", "conf": 0.8189275860786438}, {"t": 2850, "pred": "Regal - Nasty Boys", "conf": 0.7607690691947937}, {"t": 2880, "pred": "Regal - Nasty Boys", "conf": 0.6364797353744507}, {"t": 2910, "pred": null, "conf": null}, {"t": 2940, "pred": "Airod - Fury", "conf": 0.782176673412323}, {"t": 2970, "pred": "Airod - Fury", "conf": 0.8294360637664795}, {"t": 3000, "pred": "Airod - Fury", "conf": 0.8549244999885559}, {"t": 3030, "pred": "Airod - Fury", "conf": 0.7964016199111938}, {"t": 3060, "pred": "Airod - Fury", "conf": 0.805609405040741}, {"t": 3090, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.620087206363678}, {"t": 3120, "pred": "KlangKuenstler - Razor", "conf": 0.8595582842826843}, {"t": 3150, "pred": "KlangKuenstler - Razor", "conf": 0.9068616032600403}, {"t": 3180, "pred": "KlangKuenstler - Razor", "conf": 0.9045253396034241}, {"t": 3210, "pred": "KlangKuenstler - Razor", "conf": 0.8994325995445251}, {"t": 3240, "pred": "KlangKuenstler - Razor", "conf": 0.8103323578834534}, {"t": 3270, "pred": "KlangKuenstler - Razor", "conf": 0.7864580750465393}, {"t": 3300, "pred": "KlangKuenstler - Razor", "conf": 0.8218116760253906}, {"t": 3330, "pred": "KlangKuenstler - Razor", "conf": 0.704869270324707}, {"t": 3360, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.7362691164016724}, {"t": 3390, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.9328022003173828}, {"t": 3420, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.8496696352958679}, {"t": 3450, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.892535924911499}, {"t": 3480, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.7444674968719482}, {"t": 3510, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.8701428174972534}, {"t": 3540, "pred": null, "conf": null}, {"t": 3570, "pred": null, "conf": null}, {"t": 3600, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.7576733231544495}, {"t": 3630, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.7993447780609131}, {"t": 3660, "pred": "Perc - Look What Your Love Has Done To Me (Amelie Lens Remix)", "conf": 0.7482834458351135}, {"t": 3690, "pred": null, "conf": null}, {"t": 3720, "pred": "Clouds - Chained To A Dead Camel", "conf": 0.8413683772087097}, {"t": 3750, "pred": "Clouds - Chained To A Dead Camel", "conf": 0.8521251678466797}, {"t": 3780, "pred": "Clouds - Chained To A Dead Camel", "conf": 0.8789259791374207}, {"t": 3810, "pred": "Clouds - Chained To A Dead Camel", "conf": 0.9029452800750732}, {"t": 3840, "pred": "Clouds - Chained To A Dead Camel", "conf": 0.8866063356399536}, {"t": 3870, "pred": "Clouds - Chained To A Dead Camel", "conf": 0.729010283946991}, {"t": 3900, "pred": null, "conf": null}, {"t": 3930, "pred": null, "conf": null}, {"t": 3960, "pred": null, "conf": null}, {"t": 3990, "pred": null, "conf": null}, {"t": 4020, "pred": "Regal - Nasty Boys", "conf": 0.6225888133049011}, {"t": 4050, "pred": "SHDW & Obscure Shape - Leiser Zorn", "conf": 0.8508023619651794}, {"t": 4080, "pred": "SHDW & Obscure Shape - Leiser Zorn", "conf": 0.9671374559402466}, {"t": 4110, "pred": "SHDW & Obscure Shape - Leiser Zorn", "conf": 0.9649937748908997}, {"t": 4140, "pred": "SHDW & Obscure Shape - Leiser Zorn", "conf": 0.9474211931228638}, {"t": 4170, "pred": "SHDW & Obscure Shape - Leiser Zorn", "conf": 0.9644036293029785}, {"t": 4200, "pred": "SHDW & Obscure Shape - Leiser Zorn", "conf": 0.972309410572052}, {"t": 4230, "pred": "SHDW & Obscure Shape - Leiser Zorn", "conf": 0.9540248513221741}, {"t": 4260, "pred": "SHDW & Obscure Shape - Leiser Zorn", "conf": 0.8517348766326904}, {"t": 4290, "pred": null, "conf": null}, {"t": 4320, "pred": "Airod - Fallen Angels", "conf": 0.7553068995475769}, {"t": 4350, "pred": "Airod - Fallen Angels", "conf": 0.7297744154930115}, {"t": 4380, "pred": "Airod - Fallen Angels", "conf": 0.7866002321243286}, {"t": 4410, "pred": "Airod - Fallen Angels", "conf": 0.7960042953491211}, {"t": 4440, "pred": "Airod - Fallen Angels", "conf": 0.7846411466598511}, {"t": 4470, "pred": "Airod - Fallen Angels", "conf": 0.731574296951294}, {"t": 4500, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.6266385316848755}, {"t": 4530, "pred": null, "conf": null}, {"t": 4560, "pred": null, "conf": null}, {"t": 4590, "pred": "Tobias Lueke - Bound", "conf": 0.705738365650177}, {"t": 4620, "pred": "Tobias Lueke - Bound", "conf": 0.6328157782554626}, {"t": 4650, "pred": "Tobias Lueke - Bound", "conf": 0.6668264269828796}, {"t": 4680, "pred": "Tobias Lueke - Bound", "conf": 0.6813530921936035}, {"t": 4710, "pred": "Blue Hour - Solace (Hector Oaks 'To The Core' Mix)", "conf": 0.6348915696144104}, {"t": 4740, "pred": null, "conf": null}, {"t": 4770, "pred": null, "conf": null}, {"t": 4800, "pred": "KlangKuenstler - Strom der Welt", "conf": 0.6299644708633423}, {"t": 4830, "pred": "Giovanni Carozza - Closer", "conf": 0.6299620270729065}, {"t": 4860, "pred": null, "conf": null}, {"t": 4890, "pred": null, "conf": null}, {"t": 4920, "pred": null, "conf": null}, {"t": 4950, "pred": null, "conf": null}, {"t": 4980, "pred": null, "conf": null}, {"t": 5010, "pred": null, "conf": null}, {"t": 5040, "pred": null, "conf": null}, {"t": 5070, "pred": null, "conf": null}, {"t": 5100, "pred": null, "conf": null}, {"t": 5130, "pred": "Mehen - Avalanches Of Compromise", "conf": 0.8394275903701782}, {"t": 5160, "pred": "Mehen - Avalanches Of Compromise", "conf": 0.8937663435935974}, {"t": 5190, "pred": "Mehen - Avalanches Of Compromise", "conf": 0.9080666303634644}, {"t": 5220, "pred": "Mehen - Avalanches Of Compromise", "conf": 0.8931064009666443}, {"t": 5250, "pred": "Mehen - Avalanches Of Compromise", "conf": 0.9320985078811646}, {"t": 5280, "pred": "Mehen - Avalanches Of Compromise", "conf": 0.8779935240745544}, {"t": 5310, "pred": null, "conf": null}, {"t": 5340, "pred": null, "conf": null}, {"t": 5370, "pred": "Trym - Sparkling System", "conf": 0.9128237366676331}, {"t": 5400, "pred": "Trym - Sparkling System", "conf": 0.7093512415885925}, {"t": 5430, "pred": "Trym - Sparkling System", "conf": 0.9187697768211365}, {"t": 5460, "pred": "Trym - Sparkling System", "conf": 0.8692350387573242}, {"t": 5490, "pred": "Trym - Sparkling System", "conf": 0.8680872917175293}, {"t": 5520, "pred": "Trym - Sparkling System", "conf": 0.7895692586898804}, {"t": 5550, "pred": null, "conf": null}, {"t": 5580, "pred": null, "conf": null}, {"t": 5610, "pred": null, "conf": null}, {"t": 5640, "pred": null, "conf": null}, {"t": 5670, "pred": null, "conf": null}, {"t": 5700, "pred": null, "conf": null}, {"t": 5730, "pred": null, "conf": null}, {"t": 5760, "pred": null, "conf": null}, {"t": 5790, "pred": null, "conf": null}, {"t": 5820, "pred": null, "conf": null}, {"t": 5850, "pred": null, "conf": null}, {"t": 5880, "pred": null, "conf": null}, {"t": 5910, "pred": null, "conf": null}, {"t": 5940, "pred": null, "conf": null}, {"t": 5970, "pred": null, "conf": null}, {"t": 6000, "pred": null, "conf": null}, {"t": 6030, "pred": null, "conf": null}, {"t": 6060, "pred": null, "conf": null}, {"t": 6090, "pred": null, "conf": null}, {"t": 6120, "pred": null, "conf": null}, {"t": 6150, "pred": null, "conf": null}, {"t": 6180, "pred": null, "conf": null}, {"t": 6210, "pred": null, "conf": null}, {"t": 6240, "pred": null, "conf": null}, {"t": 6270, "pred": null, "conf": null}, {"t": 6300, "pred": null, "conf": null}, {"t": 6330, "pred": null, "conf": null}, {"t": 6360, "pred": null, "conf": null}], "bucket": 30, "lanes": {"ours": [[22, 180, "ok"], [180, 207, "bad"], [207, 330, "ok"], [330, 360, "id"], [360, 369, "bad"], [369, 450, "ok"], [450, 540, "id"], [540, 581, "bad"], [581, 720, "ok"], [720, 761, "bad"], [761, 960, "ok"], [960, 1020, "id"], [1020, 1110, "bad"], [1110, 1170, "none"], [1170, 1320, "ok"], [1320, 1380, "id"], [1380, 1800, "ok"], [1800, 1830, "id"], [1830, 1856, "bad"], [1856, 2040, "ok"], [2040, 2049, "bad"], [2049, 2310, "ok"], [2310, 2327, "bad"], [2327, 2430, "ok"], [2430, 2456, "bad"], [2456, 2640, "ok"], [2640, 2676, "bad"], [2676, 2910, "ok"], [2910, 2940, "id"], [2940, 2955, "bad"], [2955, 3090, "ok"], [3090, 3120, "bad"], [3120, 3360, "ok"], [3360, 3400, "bad"], [3400, 3540, "ok"], [3540, 3600, "id"], [3600, 3690, "ok"], [3690, 3720, "id"], [3720, 3900, "ok"], [3900, 3943, "id"], [3943, 4020, "none"], [4020, 4059, "bad"], [4059, 4290, "ok"], [4290, 4320, "id"], [4320, 4500, "ok"], [4500, 4530, "bad"], [4530, 4590, "id"], [4590, 4710, "ok"], [4710, 4740, "bad"], [4740, 4789, "id"], [4789, 4800, "none"], [4800, 4860, "bad"], [4860, 5130, "none"], [5130, 5166, "bad"], [5166, 5310, "ok"], [5310, 5370, "id"], [5370, 5550, "ok"], [5550, 5634, "id"]], "desc": [[22, 540, "ok"], [540, 581, "bad"], [581, 1020, "ok"], [1020, 1033, "bad"], [1033, 1140, "ok"], [1140, 1149, "bad"], [1149, 1840, "ok"], [1840, 1856, "bad"], [1856, 2310, "ok"], [2310, 2327, "bad"], [2327, 2640, "ok"], [2640, 2676, "bad"], [2676, 2940, "ok"], [2940, 2955, "bad"], [2955, 3360, "ok"], [3360, 3400, "bad"], [3400, 3705, "ok"], [3705, 3717, "bad"], [3717, 3912, "ok"], [3912, 3913, "bad"], [3913, 4756, "ok"], [4756, 4759, "bad"], [4759, 5160, "ok"], [5160, 5166, "bad"], [5166, 5634, "ok"]], "ext": [[22, 46, "id"], [46, 151, "ok"], [151, 227, "id"], [227, 325, "ok"], [325, 333, "id"], [333, 369, "bad"], [369, 535, "ok"], [535, 556, "id"], [556, 581, "bad"], [581, 732, "ok"], [732, 740, "id"], [740, 761, "bad"], [761, 939, "ok"], [939, 1206, "id"], [1206, 1368, "ok"], [1368, 1413, "id"], [1413, 1567, "ok"], [1567, 1609, "id"], [1609, 1755, "ok"], [1755, 1818, "id"], [1818, 1856, "bad"], [1856, 2023, "ok"], [2023, 2061, "id"], [2061, 2308, "ok"], [2308, 2490, "id"], [2490, 2619, "ok"], [2619, 2768, "id"], [2768, 2840, "ok"], [2840, 2935, "id"], [2935, 2955, "bad"], [2955, 3111, "ok"], [3111, 3120, "bad"], [3120, 3376, "ok"], [3376, 3796, "id"], [3796, 3809, "bad"], [3809, 3909, "id"], [3909, 3913, "bad"], [3913, 4037, "ok"], [4037, 4056, "id"], [4056, 4059, "bad"], [4059, 4279, "ok"], [4279, 4318, "bad"], [4318, 4528, "ok"], [4528, 4592, "id"], [4592, 4720, "ok"], [4720, 4916, "id"], [4916, 5081, "ok"], [5081, 5634, "id"]]}, "scores": [{"key": "ours", "name": "Nuestra herramienta", "ok": 0.7701800525996358, "id": 0.14485130487558162, "bad": 0.08496864252478252}, {"key": "desc", "name": "Descripción de YouTube", "ok": 0.9607525794052195, "id": 0.0, "bad": 0.0392474205947805}, {"key": "ext", "name": "Identificador automático", "ok": 0.5553307707869715, "id": 0.40319643940926564, "bad": 0.0414727898037629}], "lead_median": -38.34999999999991, "hook": {"t": 5250, "name": "Mehen - Avalanches Of Compromise", "conf": 0.9320985078811646, "src": "../data/GJkuTx1DQzg/set.mp3"}};
+const pc = v => Math.round(v * 100) + "\u00a0%";
+const fmt = v => v.toFixed(2).replace(".", ",");
+const mmss = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (parent) parent.appendChild(n);
+  return n;
+};
+const text = (parent, x, y, s, attrs = {}) => {
+  el("text", { x, y, fill: "var(--text-primary)", "font-size": 17, ...attrs }, parent).textContent = s;
+};
+
+/* ---------- Audio: un único reproductor ---------- */
+const player = new Audio();
+let current = null;
+function play(btn, src, start) {
+  if (current === btn && btn && !player.paused) { player.pause(); btn.classList.remove("playing"); current = null; return; }
+  if (current) current.classList.remove("playing");
+  if (!player.src.endsWith(src.replace("../", ""))) player.src = src;
+  const seek = () => { player.currentTime = start || 0; player.play().catch(() => {}); };
+  player.readyState >= 1 ? seek() : player.addEventListener("loadedmetadata", seek, { once: true });
+  current = btn; if (btn) btn.classList.add("playing");
+}
+
+/* ---------- Tooltip ---------- */
+const tip = document.getElementById("tip");
+function showTip(e, html) {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 10) + "px";
+  tip.style.top = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 10) + "px";
+}
+const hideTip = () => { tip.style.opacity = 0; };
+const hover = (node, html) => {
+  node.addEventListener("mousemove", e => showTip(e, typeof html === "function" ? html(e) : html));
+  node.addEventListener("mouseleave", hideTip);
+};
+
+const C = D.counts, S = Object.fromEntries(D.scores.map(s => [s.key, s]));
+document.getElementById("cover-n").textContent = C.tracks;
+
+/* ---------- Gancho ---------- */
+const H = D.hook, hookStart = H.t + 5;
+document.getElementById("hook-t").textContent = mmss(hookStart);
+document.getElementById("hook-play").onclick = e => play(e.currentTarget, H.src, hookStart);
+document.getElementById("hook-ours").innerHTML = `<b>${H.name}</b><br>similitud <span class="num">${fmt(H.conf)}</span>`;
+document.getElementById("reveal").onclick = () => document.getElementById("s-hook").classList.add("revealed");
+
+/* ---------- Problema ---------- */
+document.getElementById("match").innerHTML = D.match_api.map(m =>
+  `<div><div class="big">${m.hits}<span style="color:#bbb"> / ${m.total}</span></div><div class="big-label">${m.name}</div></div>`).join("");
+
+/* ---------- Método ---------- */
+document.getElementById("m-cat").innerHTML =
+  `Cada tema, buscado y bajado de YouTube: <b>${C.catalog}</b> de ${C.catalog + C.missing}.`;
+
+/* ---------- Línea de tiempo ---------- */
+document.getElementById("res-h").innerHTML = `Encuentra los <span class="num">${C.found}</span> temas del catálogo dentro del set`;
+(function timeline() {
+  const svg = document.getElementById("timeline");
+  const W = svg.clientWidth || 1300, Hh = 230, left = 230, right = 50, dur = D.duration;
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  const x = s => left + s / dur * (W - left - right);
+  const rowRef = 20, hRef = 70, rowOurs = 120, hOurs = 44;
+  text(svg, left - 16, rowRef + 32, "Álbum oficial", { "text-anchor": "end", "font-size": 18 });
+  text(svg, left - 16, rowRef + 52, "cortes exactos", { "text-anchor": "end", "font-size": 13, fill: "var(--text-secondary)" });
+  text(svg, left - 16, rowOurs + 28, "Nuestra herramienta", { "text-anchor": "end", "font-size": 18 });
+  let k = 0;
+  D.ref.forEach(t => {
+    const fill = t.cat ? (k++ % 2 ? "#cfcfca" : "#e6e6e1") : "var(--surface-0)";
+    el("rect", { x: x(t.start), y: rowRef, width: x(t.end) - x(t.start) - 1, height: hRef, fill,
+      stroke: t.cat ? "none" : "var(--line)" }, svg);
+  });
+  const col = { ok: "var(--ok)", bad: "var(--bad)", id: "var(--id)", none: "var(--surface-0)" };
+  el("rect", { x: left, y: rowOurs, width: W - left - right, height: hOurs, fill: "var(--surface-0)", stroke: "var(--line)" }, svg);
+  D.lanes.ours.forEach(([a, b, s]) => el("rect", { x: x(a), y: rowOurs, width: Math.max(x(b) - x(a), 0.5), height: hOurs, fill: col[s] }, svg));
+  for (let m = 0; m <= dur / 60; m += 15) {
+    text(svg, x(m * 60), Hh - 14, mmss(m * 60), { "text-anchor": "middle", class: "tick", fill: "var(--text-secondary)" });
+  }
+  const hit = el("rect", { x: left, y: rowRef, width: W - left - right, height: rowOurs + hOurs - rowRef, fill: "transparent", style: "cursor:pointer" }, svg);
+  const at = e => {
+    const r = svg.getBoundingClientRect(), s = ((e.clientX - r.left) * W / r.width - left) / (W - left - right) * dur;
+    return Math.max(0, Math.min(dur, s));
+  };
+  hover(hit, e => {
+    const s = at(e), t = D.ref.find(t => t.start <= s && s < t.end), row = D.rows[Math.min(Math.floor(s / D.bucket), D.rows.length - 1)];
+    return `<span class="s">${mmss(s)}</span><br>Suena: <b>${t ? t.name : "fuera del mix"}</b><br>` +
+           `Nuestra herramienta: <b>${row.pred || "ID"}</b>${row.conf ? ` <span class="s">(${fmt(row.conf)})</span>` : ""}` +
+           `<br><span class="s">Clic para escuchar</span>`;
+  });
+  hit.addEventListener("click", e => play(null, D.hook.src, at(e)));
+  document.getElementById("res-text").innerHTML =
+    `Acierta el <b>${pc(S.ours.ok)}</b> del tiempo. Los fallos caen en los cambios: marca cada tema unos ` +
+    `<b class="num">${Math.round(-D.lead_median)}&nbsp;s</b> antes del corte oficial, cuando empieza a entrar en la mezcla. ` +
+    `Clic en la línea para escuchar ese momento.`;
+})();
+
+/* ---------- Comparación ---------- */
+(function compare() {
+  const svg = document.getElementById("compare");
+  const W = svg.clientWidth || 1300, Hh = 270, left = 300, right = 30, rowH = 76, barH = 34;
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+  const x = v => left + v * (W - left - right);
+  const order = ["desc", "ours", "ext"], fill = { ok: "var(--ok)", id: "var(--id)", bad: "var(--bad)" };
+  const label = { ok: "acierto", id: "sin respuesta", bad: "error" };
+  const note = { desc: "la escribe quien grabó el set", ours: "embeddings BMAT + catálogo propio", ext: "tracklist generado por un servicio de ID" };
+  order.forEach((key, i) => {
+    const s = S[key], y = 14 + i * rowH, g = el("g", {}, svg);
+    text(g, left - 18, y + 16, s.name, { "text-anchor": "end", "font-size": 19, "font-weight": key === "ours" ? 700 : 400 });
+    text(g, left - 18, y + 36, note[key], { "text-anchor": "end", "font-size": 13, fill: "var(--text-secondary)" });
+    let x0 = 0;
+    for (const part of ["ok", "id", "bad"]) {
+      const v = s[part] + (part === "id" ? (s.none || 0) : 0);
+      el("rect", { x: x(x0), y, width: Math.max(x(x0 + v) - x(x0) - 1, 0), height: barH, fill: fill[part] }, g);
+      if (v > 0.06) text(g, x(x0) + 8, y + 23, pc(v), { "font-family": "IBM Plex Mono, monospace", "font-size": 16,
+        fill: part === "ok" ? "#fff" : "var(--text-primary)" });
+      x0 += v;
+    }
+    el("rect", { x: 0, y: y - 8, width: W, height: rowH - 6, fill: "transparent" }, g);
+    hover(g, `<b>${s.name}</b><br>` + ["ok", "id", "bad"].map(p => `${label[p]}: <b>${pc(s[p] + (p === "id" ? (s.none || 0) : 0))}</b>`).join("<br>"));
+  });
+  const leg = el("g", {}, svg);
+  ["ok", "id", "bad"].forEach((p, j) => {
+    el("rect", { x: left + j * 170, y: Hh - 24, width: 14, height: 14, rx: 3, fill: fill[p] }, leg);
+    text(leg, left + j * 170 + 22, Hh - 12, label[p], { "font-size": 14, fill: "var(--text-secondary)" });
+  });
+  document.getElementById("cmp-text").innerHTML =
+    `La descripción es el techo. Frente a un identificador automático, nombramos el tema mucho más tiempo ` +
+    `(<b>${pc(S.ours.ok)}</b> frente a ${pc(S.ext.ok)}), a cambio de fallar algo más (${pc(S.ours.bad)} frente a ${pc(S.ext.bad)}).`;
+  document.getElementById("cmp-note").innerHTML =
+    `Cómo sabemos la verdad: en el álbum, cada pista acaba donde cambia el tema. Localizamos sus ${D.apple.previews} previews en el set ` +
+    `(${D.apple.agree} coinciden a ±2 s, desfase +${String(D.apple.offset).replace(".", ",")} s). Segundo a segundo y solo donde suena un tema del catálogo; ` +
+    `en los 30 s a cada lado de un corte suenan dos temas y cuentan los dos.`;
+})();
+
+/* ---------- Conclusiones ---------- */
+document.getElementById("concl").innerHTML =
+  `<span class="dot" style="background:var(--bad)"></span>Su índice no reconoce el techno: <b class="num">0</b> aciertos con <span class="num">/v1/match</span>.<br>` +
+  `<span class="dot" style="background:var(--ok)"></span>Sus embeddings sí: <b class="num">${C.found}/${C.catalog}</b> temas y el <b>${pc(S.ours.ok)}</b> del tiempo, con un catálogo propio.<br>` +
+  `<span class="dot" style="background:var(--ours)"></span>Siguiente: catálogos por <b>sello</b> para usarlo sin tracklist, y los «ID» como radar de inéditos.`;
+
+/* ---------- Navegación ---------- */
+const slides = [...document.querySelectorAll(".slide")];
+let i = Math.min(Math.max(parseInt(location.hash.slice(1)) - 1 || 0, 0), slides.length - 1);
+function go(n) {
+  i = Math.min(Math.max(n, 0), slides.length - 1);
+  slides.forEach((s, k) => s.classList.toggle("on", k === i));
+  document.getElementById("pageno").textContent = `${i + 1} / ${slides.length}`;
+  document.getElementById("progress").style.width = `${(i + 1) / slides.length * 100}%`;
+  history.replaceState(null, "", `#${i + 1}`);
+  hideTip();
+}
+addEventListener("keydown", e => {
+  if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(i + 1); }
+  else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); go(i - 1); }
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(slides.length - 1);
+  else if (e.key.toLowerCase() === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+go(i);
 </script>
+</body>
 </html>
