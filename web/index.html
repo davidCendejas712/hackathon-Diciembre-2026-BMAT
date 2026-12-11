@@ -4,188 +4,130 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>El ADN de una canción</title>
-<style>
-  :root {
-    color-scheme: light dark;
-    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --line: #e7e7e7; --none: #e2e2e2;
-    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
-    --other: #8a8a8a;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --line: #303030; --none: #2c2c2c;
-      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
-      --other: #777777;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 28px; margin: 0 0 4px; }
-  h2 { font-size: 18px; margin: 0 0 4px; }
-  p { margin: 0; }
-  .muted { color: var(--ink-2); font-size: 14px; }
-  form { display: flex; gap: 8px; margin: 20px 0 8px; }
-  input { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; color: inherit; background: var(--surface);
-          border: 1px solid var(--line); border-radius: 8px; }
-  button { padding: 10px 18px; font: inherit; font-weight: 600; color: #ffffff; background: #1b64be; border: 0;
-           border-radius: 8px; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: default; }
-  .examples button { padding: 4px 10px; font-size: 14px; font-weight: 400; color: var(--ink);
-                     background: var(--surface); border: 1px solid var(--line); }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-top: 20px; }
-  .lanes { display: grid; grid-template-columns: minmax(90px, 200px) 1fr; gap: 6px 12px; align-items: center; margin: 16px 0 4px; }
-  .lanes .name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .track { position: relative; height: 28px; border-radius: 4px; background: var(--none); }
-  .track a { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; box-shadow: 0 0 0 1px var(--surface); }
-  .track a:hover, .track a:focus { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
-  .track a.weak { opacity: .45; }
-  .axis { display: flex; justify-content: space-between; grid-column: 2; }
-  .work { display: grid; grid-template-columns: 16px 1fr; gap: 4px 10px; padding: 14px 0; border-top: 1px solid var(--line); }
-  .work:first-child { border-top: 0; }
-  .dot { width: 14px; height: 14px; border-radius: 4px; margin-top: 5px; }
-  .guess { margin-top: 6px; padding: 8px 10px; border-left: 3px solid var(--line); font-size: 14px; }
-  #status { margin-top: 12px; min-height: 24px; }
-  [hidden] { display: none; }
-</style>
+<link rel="stylesheet" href="/style.css">
 </head>
 <body>
+<div class="glow" aria-hidden="true"></div>
+<header class="top">
+  <a class="brand" href="#secuenciar">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+      <path d="M9 3c0 8 14 8 14 13S9 21 9 29" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M23 3c0 8-14 8-14 13s14 5 14 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".45"/>
+      <path d="M11.5 8h9M11.5 24h9M13 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>
+    </svg>
+    <span>El ADN de una canción</span>
+  </a>
+  <nav class="tabs" aria-label="Secciones">
+    <a href="#secuenciar" data-tab="secuenciar">Secuenciar</a>
+    <a href="#paternidad" data-tab="paternidad">Prueba de paternidad</a>
+    <a href="#arbol" data-tab="arbol">Árbol genealógico</a>
+  </nav>
+</header>
+
 <main>
-  <h1>El ADN de una canción</h1>
-  <p class="muted">Pega un enlace de YouTube y mira de qué obras está hecha la canción.</p>
+  <!-- ───────────── Secuenciar ───────────── -->
+  <section id="view-secuenciar" class="view">
+    <div class="hero">
+      <h1>¿De qué está hecha esta canción?</h1>
+      <p class="lead">Pega un enlace de YouTube. Lo secuenciamos con la API de BMAT y te enseñamos qué obras lleva dentro, quién las escribió y de dónde vienen.</p>
+      <form id="seq-form" class="bar">
+        <input id="seq-url" type="text" placeholder="https://www.youtube.com/watch?v=…" aria-label="Enlace de YouTube" required>
+        <button class="primary">Secuenciar</button>
+      </form>
+      <div id="seq-samples" class="chips" aria-label="Canciones ya secuenciadas"></div>
+      <p id="seq-status" class="status" role="status"></p>
+    </div>
 
-  <form id="form">
-    <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=…" aria-label="Enlace de YouTube" required>
-    <button id="go">Analizar</button>
-  </form>
-  <p class="muted examples">Prueba con:
-    <button type="button" data-url="https://www.youtube.com/watch?v=rog8ou-ZepE">Ice Ice Baby</button>
-    <button type="button" data-url="https://www.youtube.com/watch?v=1oyOVUyNisQ">Una versión de Yesterday</button>
-    <button type="button" data-url="https://www.youtube.com/watch?v=lExW80sXsHs">Un popurrí a capela</button>
-  </p>
-  <p id="status" class="muted" role="status"></p>
+    <div id="seq-result" hidden>
+      <article class="card song-head">
+        <img id="seq-thumb" alt="" width="160" height="90">
+        <div>
+          <span id="seq-kind" class="badge"></span>
+          <h2 id="seq-title"></h2>
+          <p id="seq-meta" class="muted"></p>
+        </div>
+      </article>
 
-  <section id="result" class="card" hidden>
-    <h2 id="title"></h2>
-    <p id="summary" class="muted"></p>
-    <div id="lanes" class="lanes"></div>
-    <p class="muted">Una fila por obra: el color marca cuándo suena y el gris, cuándo no. Si dos filas coinciden en el tiempo, las dos obras suenan a la vez. Un tramo más apagado es una coincidencia débil. Haz clic en un tramo para oírlo en YouTube.</p>
+      <article class="card">
+        <div class="card-head">
+          <h3>Doble hélice</h3>
+          <p class="muted">Cada peldaño es un instante de la canción, del color de la obra que suena. Pasa el ratón o haz clic para oírlo en YouTube.</p>
+        </div>
+        <div id="seq-helix" class="helix"></div>
+        <div class="axis muted"><span>0:00</span><span id="seq-end"></span></div>
+        <div id="seq-lanes" class="lanes"></div>
+        <p class="muted small">Una fila por obra: si dos coinciden en el tiempo, suenan a la vez. Lo apagado es una coincidencia débil; lo gris, lo que BMAT no reconoce.</p>
+      </article>
+
+      <article id="seq-story" class="card story" hidden>
+        <span class="tag">Deducción de Claude</span>
+        <h3 id="seq-headline"></h3>
+        <p id="seq-text"></p>
+      </article>
+
+      <div id="seq-works" class="works"></div>
+    </div>
   </section>
 
-  <section id="story" class="card" hidden>
-    <h2 id="headline"></h2>
-    <p id="text"></p>
-    <p class="muted" style="margin-top:8px">Texto y deducciones de origen escritos por Claude a partir de los datos de BMAT.</p>
+  <!-- ───────────── Paternidad ───────────── -->
+  <section id="view-paternidad" class="view" hidden>
+    <div class="hero">
+      <h1>Prueba de paternidad</h1>
+      <p class="lead">Dos canciones, un veredicto: ¿son la misma obra, comparten autores o no tienen nada que ver?</p>
+      <form id="cmp-form" class="bar two">
+        <input id="cmp-a" type="text" placeholder="Enlace de la canción A" aria-label="Canción A" required>
+        <input id="cmp-b" type="text" placeholder="Enlace de la canción B" aria-label="Canción B" required>
+        <button class="primary">Hacer la prueba</button>
+      </form>
+      <div class="chips">
+        <button type="button" class="chip" data-a="rog8ou-ZepE" data-b="a01QQZyl-_I">Ice Ice Baby vs Under Pressure</button>
+      </div>
+      <p id="cmp-status" class="status" role="status"></p>
+    </div>
+
+    <div id="cmp-result" hidden>
+      <article class="card verdict">
+        <div id="cmp-song-a" class="mini"></div>
+        <div class="verdict-mid">
+          <div id="cmp-ring" class="ring"></div>
+          <h2 id="cmp-label"></h2>
+          <p id="cmp-explanation" class="muted"></p>
+        </div>
+        <div id="cmp-song-b" class="mini"></div>
+      </article>
+      <article class="card">
+        <div class="card-head">
+          <h3>Gel de autores</h3>
+          <p class="muted">Cada banda es un autor acreditado. Las que se alinean en los dos carriles son genes compartidos.</p>
+        </div>
+        <div id="cmp-gel" class="gel"></div>
+      </article>
+    </div>
   </section>
 
-  <section id="works" class="card" hidden></section>
+  <!-- ───────────── Árbol ───────────── -->
+  <section id="view-arbol" class="view" hidden>
+    <div class="hero">
+      <h1>Árbol genealógico</h1>
+      <p class="lead">Todas las canciones secuenciadas y lo que las une. Haz clic en una canción para ver su ADN, o en un vínculo para hacer la prueba de paternidad.</p>
+      <p id="tree-status" class="status" role="status"></p>
+    </div>
+    <article class="card">
+      <div id="tree-graph" class="graph"></div>
+      <div class="legend muted small">
+        <span><i class="ln solid"></i> misma obra</span>
+        <span><i class="ln dashed"></i> comparten autores</span>
+      </div>
+    </article>
+    <article class="card">
+      <div class="card-head"><h3>Autores que se repiten</h3></div>
+      <div id="tree-writers" class="chips"></div>
+    </article>
+  </section>
 </main>
 
-<script>
-const $ = (id) => document.getElementById(id);
-const KINDS = { original: "Canción original", version: "Versión de otra obra", popurri: "Popurrí de varias obras",
-  mashup: "Mashup: varias obras a la vez", desconocido: "BMAT no la reconoce" };
-const RELATIONS = { original: "Obra original", version: "Versión", sample_o_interpolacion: "Sample o interpolación", coincidencia_dudosa: "Coincidencia dudosa" };
-const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-// Las 8 primeras obras (por orden de aparición) tienen color propio; el resto, gris oscuro.
-const color = (i) => (i >= 0 && i < 8 ? `var(--s${i + 1})` : "var(--other)");
-
-function renderDna(dna) {
-  const index = new Map(dna.works.map((w, i) => [w.id, i]));
-  $("title").textContent = dna.video.title || dna.video.id;
-  $("summary").textContent = `${KINDS[dna.kind]} · ${dna.works.length} obra(s) · reconocido ${clock(dna.identified_seconds)} de ${clock(dna.video.duration)}`
-    + (dna.failed_windows ? ` · ${dna.failed_windows} tramo(s) sin analizar por fallos de BMAT` : "");
-
-  // Una fila por obra, todas sobre el mismo eje de tiempo.
-  const total = dna.video.duration;
-  const rows = dna.works.flatMap((work, i) => {
-    const track = el("div", "track");
-    for (const s of dna.segments.filter((s) => s.work === work.id)) {
-      const a = el("a");
-      a.style.left = `${(100 * s.start) / total}%`;
-      a.style.width = `${(100 * (s.end - s.start)) / total}%`;
-      a.style.background = color(i);
-      a.href = `https://www.youtube.com/watch?v=${dna.video.id}&t=${Math.floor(s.start)}s`;
-      a.target = "_blank"; a.rel = "noopener";
-      a.title = `${clock(s.start)}–${clock(s.end)} · ${work.title} — ${work.artist} (confianza ${Math.round(s.confidence)}${s.weak ? ", coincidencia débil" : ""})`;
-      if (s.weak) a.className = "weak";
-      track.append(a);
-    }
-    const name = el("span", "name", work.title);
-    name.title = `${work.title} — ${work.artist}`;
-    return [name, track];
-  });
-  const axis = el("div", "axis muted");
-  axis.append(el("span", null, "0:00"), el("span", null, clock(total)));
-  $("lanes").replaceChildren(...rows, axis);
-
-  $("works").replaceChildren(...dna.works.map((w, i) => {
-    const row = el("div", "work");
-    const dot = el("span", "dot"); dot.style.background = color(i);
-    const body = el("div");
-    body.append(el("strong", null, w.title), el("span", null, ` — ${w.artist}`),
-      el("p", "muted", `Suena ${clock(w.seconds)} · Autores: ${w.writers.join(", ") || "sin datos"}`));
-    if (w.versions_total) body.append(el("p", "muted",
-      `Otras ${w.versions_total} grabaciones coinciden: ${w.versions.slice(0, 4).map((v) => `${v.artist} – ${v.title}`).join("; ")}`));
-    body.dataset.work = w.id;
-    row.append(dot, body);
-    return row;
-  }));
-  $("result").hidden = false;
-  $("works").hidden = dna.works.length === 0;
-}
-
-function renderStory(story) {
-  if (!story) return;
-  $("headline").textContent = story.headline;
-  $("text").textContent = story.text;
-  $("story").hidden = false;
-  for (const body of document.querySelectorAll("[data-work]")) {
-    const origin = story.origins[body.dataset.work];
-    if (!origin) continue;
-    const source = origin.source_title ? ` ← ${origin.source_title} (${origin.source_artist})` : "";
-    body.append(el("p", "guess", `${RELATIONS[origin.relation]}${source}. ${origin.explanation} Deducción de Claude, certeza ${origin.certainty}.`));
-  }
-}
-
-async function analyze(url) {
-  for (const id of ["result", "story", "works"]) $(id).hidden = true;
-  $("go").disabled = true;
-  $("status").textContent = "Descargando el audio del vídeo… (puede tardar medio minuto)";
-  try {
-    const response = await fetch(`/api/analyze?url=${encodeURIComponent(url)}`);
-    if (!response.ok) throw new Error((await response.json()).detail || "No se pudo analizar.");
-    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buffer = "", failed = false;
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += value;
-      const lines = buffer.split("\n");
-      buffer = lines.pop();
-      for (const line of lines.filter(Boolean)) {
-        const event = JSON.parse(line);
-        if (event.event === "window") $("status").textContent = `Secuenciando… ventana ${event.done} de ${event.total}`;
-        if (event.event === "dna") { renderDna(event.dna); $("status").textContent = "Claude está escribiendo la historia…"; }
-        if (event.event === "story") renderStory(event.story);
-        if (event.event === "error") { failed = true; $("status").textContent = event.message; }
-      }
-    }
-    if (!failed) $("status").textContent = "";
-  } catch (error) {
-    $("status").textContent = error.message;
-  } finally {
-    $("go").disabled = false;
-  }
-}
-
-$("form").addEventListener("submit", (e) => { e.preventDefault(); analyze($("url").value); });
-for (const b of document.querySelectorAll("[data-url]"))
-  b.addEventListener("click", () => { $("url").value = b.dataset.url; analyze(b.dataset.url); });
-// Enlace directo a un análisis: /?url=<enlace de YouTube>
-const shared = new URLSearchParams(location.search).get("url");
-if (shared) { $("url").value = shared; analyze(shared); }
-</script>
+<div id="tooltip" class="tooltip" hidden></div>
+<footer class="muted small">Hackathon UPF-BMAT · Reconocimiento musical de BMAT · Las historias y los orígenes son deducciones de Claude</footer>
+<script src="/app.js"></script>
 </body>
 </html>
