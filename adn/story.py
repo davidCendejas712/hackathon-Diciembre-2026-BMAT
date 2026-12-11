@@ -18,11 +18,12 @@ una canción de YouTube. Recibes en JSON lo que ha identificado el sistema de re
 musical de BMAT al escanear el vídeo:
 
 - `video`: título y canal de YouTube.
-- `tipo`: clasificación automática (original, version, popurri).
+- `tipo`: clasificación automática (original, version, popurri o mashup; en un mashup \
+dos obras suenan a la vez).
 - `obras`: cada obra detectada, con su grabación más conocida (`titulo`, `artista`), los \
 autores registrados de la composición (`autores`), cuántos segundos suena y otras \
 grabaciones de la misma obra que también coinciden (`otras_versiones`).
-- `linea_de_tiempo`: qué obra suena en cada tramo.
+- `linea_de_tiempo`: en qué tramos suena cada obra (pueden solaparse).
 
 Tu trabajo es explicar el origen de la canción a alguien curioso, en español y sin jerga:
 
@@ -85,7 +86,7 @@ def _payload(result: dict) -> dict:
             "segundos": w["seconds"], "artista_coincide_con_el_video": w["by_video_artist"],
             "otras_versiones": [f'{v["artist"]} - {v["title"]}' for v in w["versions"][:8]],
         } for w in result["works"]],
-        "linea_de_tiempo": [{"de": s["start"], "a": s["end"], "obra": titles.get(s["work"], "sin identificar")}
+        "linea_de_tiempo": [{"de": s["start"], "a": s["end"], "obra": titles[s["work"]]}
                             for s in result["segments"]],
     }
 

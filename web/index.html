@@ -34,10 +34,12 @@
   .examples button { padding: 4px 10px; font-size: 14px; font-weight: 400; color: var(--ink);
                      background: var(--surface); border: 1px solid var(--line); }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-top: 20px; }
-  .strip { display: flex; gap: 2px; height: 56px; margin: 16px 0 4px; }
-  .strip a { display: block; min-width: 2px; border-radius: 4px; background: var(--none); }
-  .strip a:hover, .strip a:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
-  .axis { display: flex; justify-content: space-between; }
+  .lanes { display: grid; grid-template-columns: minmax(90px, 200px) 1fr; gap: 6px 12px; align-items: center; margin: 16px 0 4px; }
+  .lanes .name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track { position: relative; height: 28px; border-radius: 4px; background: var(--none); }
+  .track a { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; box-shadow: 0 0 0 1px var(--surface); }
+  .track a:hover, .track a:focus { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
+  .axis { display: flex; justify-content: space-between; grid-column: 2; }
   .work { display: grid; grid-template-columns: 16px 1fr; gap: 4px 10px; padding: 14px 0; border-top: 1px solid var(--line); }
   .work:first-child { border-top: 0; }
   .dot { width: 14px; height: 14px; border-radius: 4px; margin-top: 5px; }
@@ -65,9 +67,8 @@
   <section id="result" class="card" hidden>
     <h2 id="title"></h2>
     <p id="summary" class="muted"></p>
-    <div id="strip" class="strip"></div>
-    <div class="axis muted"><span>0:00</span><span id="end"></span></div>
-    <p class="muted">Cada color es una obra; en gris, lo que BMAT no ha reconocido. Haz clic en un tramo para oírlo en YouTube.</p>
+    <div id="lanes" class="lanes"></div>
+    <p class="muted">Una fila por obra: el color marca cuándo suena y el gris, cuándo no. Si dos filas coinciden en el tiempo, las dos obras suenan a la vez. Haz clic en un tramo para oírlo en YouTube.</p>
   </section>
 
   <section id="story" class="card" hidden>
@@ -81,7 +82,8 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-const KINDS = { original: "Canción original", version: "Versión de otra obra", popurri: "Popurrí de varias obras", desconocido: "BMAT no la reconoce" };
+const KINDS = { original: "Canción original", version: "Versión de otra obra", popurri: "Popurrí de varias obras",
+  mashup: "Mashup: varias obras a la vez", desconocido: "BMAT no la reconoce" };
 const RELATIONS = { original: "Obra original", version: "Versión", sample_o_interpolacion: "Sample o interpolación", coincidencia_dudosa: "Coincidencia dudosa" };
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -93,18 +95,28 @@ function renderDna(dna) {
   $("title").textContent = dna.video.title || dna.video.id;
   $("summary").textContent = `${KINDS[dna.kind]} · ${dna.works.length} obra(s) · reconocido ${clock(dna.identified_seconds)} de ${clock(dna.video.duration)}`
     + (dna.failed_windows ? ` · ${dna.failed_windows} tramo(s) sin analizar por fallos de BMAT` : "");
-  $("end").textContent = clock(dna.video.duration);
 
-  $("strip").replaceChildren(...dna.segments.map((s) => {
-    const work = dna.works[index.get(s.work)];
-    const a = el("a");
-    a.style.flex = `${s.end - s.start} 0 0`;
-    a.href = `https://www.youtube.com/watch?v=${dna.video.id}&t=${Math.floor(s.start)}s`;
-    a.target = "_blank"; a.rel = "noopener";
-    a.title = `${clock(s.start)}–${clock(s.end)} · ` + (work ? `${work.title} — ${work.artist} (confianza ${Math.round(s.confidence)})` : "sin identificar");
-    if (work) a.style.background = color(index.get(s.work));
-    return a;
-  }));
+  // Una fila por obra, todas sobre el mismo eje de tiempo.
+  const total = dna.video.duration;
+  const rows = dna.works.flatMap((work, i) => {
+    const track = el("div", "track");
+    for (const s of dna.segments.filter((s) => s.work === work.id)) {
+      const a = el("a");
+      a.style.left = `${(100 * s.start) / total}%`;
+      a.style.width = `${(100 * (s.end - s.start)) / total}%`;
+      a.style.background = color(i);
+      a.href = `https://www.youtube.com/watch?v=${dna.video.id}&t=${Math.floor(s.start)}s`;
+      a.target = "_blank"; a.rel = "noopener";
+      a.title = `${clock(s.start)}–${clock(s.end)} · ${work.title} — ${work.artist} (confianza ${Math.round(s.confidence)})`;
+      track.append(a);
+    }
+    const name = el("span", "name", work.title);
+    name.title = `${work.title} — ${work.artist}`;
+    return [name, track];
+  });
+  const axis = el("div", "axis muted");
+  axis.append(el("span", null, "0:00"), el("span", null, clock(total)));
+  $("lanes").replaceChildren(...rows, axis);
 
   $("works").replaceChildren(...dna.works.map((w, i) => {
     const row = el("div", "work");

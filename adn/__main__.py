@@ -41,12 +41,11 @@ def main() -> int:
 
     works = {w["id"]: w for w in result["works"]}
     print(f"\nTipo: {result['kind']} · identificado {clock(result['identified_seconds'])} "
-          f"de {clock(result['video']['duration'])}")
+          f"de {clock(result['video']['duration'])} · {clock(result['overlap_seconds'])} con dos obras a la vez")
     print("\nLínea de tiempo")
     for s in result["segments"]:
-        work = works.get(s["work"])
-        label = f"{work['artist']} - {work['title']}  (conf {s['confidence']:.0f})" if work else "·  sin identificar"
-        print(f"  {clock(s['start']):>5}-{clock(s['end']):<5}  {label}")
+        work = works[s["work"]]
+        print(f"  {clock(s['start']):>5}-{clock(s['end']):<5}  {work['artist']} - {work['title']}  (conf {s['confidence']:.0f})")
     print("\nObras")
     for w in result["works"]:
         print(f"  {w['artist']} - {w['title']}  [{clock(w['seconds'])}]")

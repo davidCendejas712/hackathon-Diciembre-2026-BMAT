@@ -1,9 +1,9 @@
 """Convierte las coincidencias crudas de BMAT en el ADN de la cancion.
 
 Funciones puras (sin red): reciben lo que devolvio /v1/match y montan
-  - segments: la linea de tiempo, que obra suena en cada tramo
+  - segments: en que tramos suena cada obra (dos obras pueden solaparse: mashup)
   - works:    las obras que aparecen, con autores y otras versiones conocidas
-  - kind:     original / version / popurri / desconocido
+  - kind:     original / version / popurri / mashup / desconocido
 """
 import math
 import re
@@ -12,6 +12,7 @@ import unicodedata
 CELL = 10  # `hendu` trabaja con vectores de 10 s: los tramos caen en esa rejilla
 MIN_WORK_SECONDS = 20  # una obra que suena menos no cuenta para decidir el tipo
 MAX_VERSIONS = 12
+MASHUP_OVERLAP_SECONDS = 30  # a partir de aqui, dos obras sonando a la vez es un mashup
 _STOPWORDS = {"the", "and", "feat", "ft", "los", "las", "con", "official", "vevo", "music", "topic"}
 
 
@@ -39,7 +40,7 @@ def _artist_in_video(artist: str | None, video: dict) -> bool:
 
 def build(video: dict, duration: float, matches: list[dict]) -> dict:
     cells = math.ceil(duration / CELL)
-    best: list[dict | None] = [None] * cells
+    lanes: dict[str, dict[int, dict]] = {}  # obra -> celda de 10 s -> mejor coincidencia
     works: dict[str, dict] = {}
 
     for m in matches:
@@ -63,40 +64,45 @@ def build(video: dict, duration: float, matches: list[dict]) -> dict:
                 continue
             seen = work["_versions"].setdefault(key, {"title": o.get("title"), "artist": o.get("artist"), "confidence": 0})
             seen["confidence"] = max(seen["confidence"], o.get("confidence") or 0)
-        # Cada celda de 10 s se la queda la coincidencia con mas confianza.
+        # Cada obra tiene su propio carril: si dos suenan a la vez, se conservan las dos.
+        lane = lanes.setdefault(wid, {})
         for c in range(int(m["start"] // CELL), min(cells, math.ceil(m["end"] / CELL))):
-            if best[c] is None or m["confidence"] > best[c]["confidence"]:
-                best[c] = {**m, "_work": wid}
+            if c not in lane or m["confidence"] > lane[c]["confidence"]:
+                lane[c] = m
+
+    def cell_end(c: int) -> float:
+        return min(duration, (c + 1) * CELL)
 
     segments = []
-    for c, m in enumerate(best):
-        wid = m["_work"] if m else None
-        if segments and segments[-1]["work"] == wid:
-            segments[-1]["end"] = min(duration, (c + 1) * CELL)
-            if m and m["confidence"] > segments[-1]["confidence"]:
-                segments[-1].update(confidence=m["confidence"], closest=m["closest_recording"])
-            continue
-        segments.append({
-            "start": c * CELL, "end": min(duration, (c + 1) * CELL), "work": wid,
-            "confidence": m["confidence"] if m else None,
-            "closest": m["closest_recording"] if m else None,
-            "reference_start": m.get("reference_start") if m else None,
-        })
+    for wid, lane in lanes.items():
+        for c in sorted(lane):
+            m, last = lane[c], segments[-1] if segments else None
+            if last and last["work"] == wid and last["end"] == c * CELL:
+                last["end"] = cell_end(c)
+                if m["confidence"] > last["confidence"]:
+                    last.update(confidence=m["confidence"], closest=m["closest_recording"])
+                continue
+            segments.append({"start": c * CELL, "end": cell_end(c), "work": wid, "confidence": m["confidence"],
+                             "closest": m["closest_recording"], "reference_start": m.get("reference_start")})
+    segments.sort(key=lambda s: s["start"])
 
-    identified = sum(s["end"] - s["start"] for s in segments if s["work"])
+    sounding = [sum(c in lane for lane in lanes.values()) for c in range(cells)]
+    identified = sum(cell_end(c) - c * CELL for c in range(cells) if sounding[c] >= 1)
+    overlap = sum(cell_end(c) - c * CELL for c in range(cells) if sounding[c] >= 2)
     for work in works.values():
         versions = sorted(work.pop("_versions").values(), key=lambda v: -v["confidence"])
         work["versions"], work["versions_total"] = versions[:MAX_VERSIONS], len(versions)
         work["seconds"] = round(sum(s["end"] - s["start"] for s in segments if s["work"] == work["id"]))
         work["by_video_artist"] = _artist_in_video(work["artist"], video)
-    # Orden de aparicion en la cancion; las obras que perdieron todas sus celdas se descartan.
-    order = list(dict.fromkeys(s["work"] for s in segments if s["work"]))
-    ranked = [works[w] for w in order]
+    # Orden de aparicion en la cancion.
+    ranked = [works[w] for w in dict.fromkeys(s["work"] for s in segments)]
 
     relevant = [w for w in ranked if w["seconds"] >= MIN_WORK_SECONDS] or ranked
     main = max(relevant, key=lambda w: w["seconds"], default=None)
     if main is None:
         kind = "desconocido"
+    elif len(relevant) >= 2 and overlap >= MASHUP_OVERLAP_SECONDS:
+        kind = "mashup"
     elif len(relevant) >= 3 and main["seconds"] < identified / 2:
         kind = "popurri"
     elif not main["by_video_artist"]:
@@ -109,6 +115,7 @@ def build(video: dict, duration: float, matches: list[dict]) -> dict:
         "kind": kind,
         "main_work": main["id"] if main else None,
         "identified_seconds": round(identified),
+        "overlap_seconds": round(overlap),
         "segments": segments,
         "works": ranked,
     }
