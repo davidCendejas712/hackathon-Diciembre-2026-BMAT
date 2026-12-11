@@ -1,4 +1,4 @@
-# El ADN de una canción · Hackathon BMAT, diciembre 2026
+# ADNSong · el ADN de una canción (Hackathon BMAT, diciembre 2026)
 
 Pegas un enlace de YouTube y la canción se despliega como una tira de ADN: de qué otras obras está hecha, en qué segundos, y quién las escribió.
 

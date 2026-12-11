@@ -1,4 +1,4 @@
-// El ADN de una canción — interfaz. Sin dependencias ni build.
+// ADNSong — interfaz. Sin dependencias ni build.
 // Todo texto que viene de la API se inserta con textContent (nunca innerHTML).
 
 const $ = (id) => document.getElementById(id);
@@ -10,8 +10,9 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 const thumb = (id) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 const watch = (id, t = 0) => `https://www.youtube.com/watch?v=${id}&t=${Math.floor(t)}s`;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-// Las 8 primeras obras (por orden de aparición) tienen color propio; el resto comparte un gris.
-const color = (i) => (i >= 0 && i < 8 ? `var(--s${i + 1})` : "var(--other)");
+// Cuatro colores, como las cuatro bases del ADN (A, C, G, T), para las cuatro primeras obras
+// por orden de aparición; a partir de la quinta, gris.
+const color = (i) => (i >= 0 && i < 4 ? `var(--s${i + 1})` : "var(--other)");
 const plain = (text) => (text || "").normalize("NFKD").replace(/[^\w\s]/g, "").toLowerCase();
 
 function el(tag, props = {}, ...children) {
@@ -110,7 +111,7 @@ class Helix {
       const rung = { x, t, a: (i / (n - 1)) * this.turns * 2 * Math.PI, top: line(), bottom: line(),
         b1: svg("circle", { cx: x, fill: "var(--strand)" }), b2: svg("circle", { cx: x, fill: "var(--strand)" }),
         hit: svg("rect", { x: x - step / 2, y: 0, width: step, height: H, fill: "transparent", class: "hit" }),
-        title: clock(t), detail: "Secuenciando…" };
+        title: clock(t), detail: "Analizando…" };
       rung.top.style.opacity = rung.bottom.style.opacity = 0.45;
       rung.hit.addEventListener("pointermove", (e) => showTip(e, rung.title, rung.detail));
       rung.hit.addEventListener("pointerleave", hideTip);
@@ -119,7 +120,7 @@ class Helix {
     });
     for (const key of ["top", "bottom", "b1", "b2", "hit"]) root.append(...this.rungs.map((r) => r[key]));
     this.container.replaceChildren(root);
-    this.speed = 3; // gira más rápido mientras se secuencia
+    this.speed = 3; // gira más rápido mientras se analiza
     this.draw();
   }
 
@@ -179,6 +180,19 @@ function renderLanes(dna) {
     return [name, track];
   });
   $("seq-lanes").replaceChildren(...rows);
+  $("seq-lanes-box").hidden = dna.works.length < 2; // con una sola obra, la hélice ya lo dice todo
+}
+
+/** Lo que es la canción, en una frase y sin jerga. */
+function summarize(dna) {
+  const main = dna.works.find((w) => w.id === dna.main_work);
+  const n = dna.works.length;
+  if (!main) return "BMAT no ha reconocido ninguna obra en este vídeo.";
+  if (dna.kind === "mashup") return `Es un mashup: ${n} obras, con tramos en los que suenan dos a la vez.`;
+  if (dna.kind === "popurri") return `Es un popurrí: ${n} obras distintas, una detrás de otra.`;
+  const extra = n > 1 ? ` También aparecen otras ${n - 1} obra(s).` : "";
+  if (dna.kind === "version") return `Es una versión de «${main.title}», cuya grabación más conocida es de ${main.artist}.${extra}`;
+  return `Es «${main.title}», de ${main.artist}: una obra original.${extra}`;
 }
 
 function renderWorks(dna) {
@@ -209,7 +223,13 @@ function renderDna(dna) {
   $("seq-title").textContent = dna.video.title || dna.video.id;
   $("seq-meta").textContent = [dna.video.channel, `${dna.works.length} obra(s)`, `reconocido el ${pct} % de ${clock(dna.video.duration)}`,
     dna.failed_windows ? `${dna.failed_windows} tramo(s) sin analizar por fallos de BMAT` : null].filter(Boolean).join(" · ");
-  $("seq-end").textContent = clock(dna.video.duration);
+  $("seq-end").textContent = `fin · ${clock(dna.video.duration)}`;
+  $("seq-summary").textContent = summarize(dna);
+  $("seq-legend").replaceChildren(
+    ...dna.works.map((w, i) => el("span", {}, el("i", { style: { background: color(i) } }), el("span", { text: `${w.title} — ${w.artist}` }))),
+    el("span", { class: "muted" }, el("i", { style: { background: "var(--none)" } }), el("span", { text: "sin reconocer" })));
+  $("seq-credits").hidden = dna.works.length === 0;
+  $("seq-how").hidden = true;
   if (helix.duration !== dna.video.duration || !helix.rungs.length) helix.reset(dna.video.duration, dna.video.id);
   helix.paint(dna);
   renderLanes(dna);
@@ -245,17 +265,22 @@ async function sequence(url) {
   $("seq-result").hidden = true;
   button.disabled = true;
   setStatus("seq-status", "Descargando el audio… con BMAT puede tardar desde medio minuto hasta varios minutos.");
-  let failed = false, videoId = null;
+  let failed = false, videoId = null, event_title = "";
   try {
     await stream(`/api/analyze?url=${encodeURIComponent(url)}`, (event) => {
       if (run !== seqRun) return;
-      if (event.event === "start") videoId = event.video.id;
+      if (event.event === "start") { videoId = event.video.id; event_title = event.video.title || ""; }
       if (event.event === "audio") {
         $("seq-thumb").src = thumb(videoId);
-        $("seq-kind").textContent = "Secuenciando";
-        $("seq-title").textContent = "";
+        $("seq-kind").textContent = "Analizando";
+        $("seq-title").textContent = event_title;
         $("seq-meta").textContent = "";
-        $("seq-end").textContent = clock(event.duration);
+        $("seq-summary").textContent = "";
+        $("seq-end").textContent = `fin · ${clock(event.duration)}`;
+        $("seq-legend").replaceChildren();
+        $("seq-lanes-box").hidden = true;
+        $("seq-credits").hidden = true;
+        $("seq-how").hidden = true;
         $("seq-lanes").replaceChildren();
         $("seq-works").replaceChildren();
         $("seq-story").hidden = true;
@@ -264,7 +289,7 @@ async function sequence(url) {
       }
       if (event.event === "window") {
         helix.markScanned(event.start, event.start + 60);
-        setStatus("seq-status", `Secuenciando… ventana ${event.done} de ${event.total}`);
+        setStatus("seq-status", `Escuchando la canción… tramo ${event.done} de ${event.total}`);
       }
       if (event.event === "dna") { renderDna(event.dna); setStatus("seq-status", "Claude está leyendo los créditos…"); }
       if (event.event === "story") renderStory(event.story);
@@ -284,7 +309,7 @@ async function loadSamples() {
     const library = await (await fetch("/api/library")).json();
     const songs = library.songs.filter((s) => s.works.length).slice(-8).reverse();
     $("seq-samples").replaceChildren(
-      songs.length ? el("span", { class: "muted small", text: "Ya secuenciadas:" }) : null,
+      songs.length ? el("span", { class: "muted small", text: "Ya analizadas:" }) : null,
       ...songs.map((song) => {
         const chip = el("button", { type: "button", class: "chip", text: song.title });
         chip.addEventListener("click", () => sequence(song.id));
@@ -344,8 +369,8 @@ async function compare(a, b) {
   try {
     await stream(`/api/compare?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`, (event) => {
       const side = (event.side || "").toUpperCase();
-      if (event.event === "start" && !event.cached) setStatus("cmp-status", `Secuenciando la canción ${side}: descargando el audio…`);
-      if (event.event === "window") setStatus("cmp-status", `Secuenciando la canción ${side}… ventana ${event.done} de ${event.total}`);
+      if (event.event === "start" && !event.cached) setStatus("cmp-status", `Analizando la canción ${side}: descargando el audio…`);
+      if (event.event === "window") setStatus("cmp-status", `Escuchando la canción ${side}… tramo ${event.done} de ${event.total}`);
       if (event.event === "comparison") renderComparison(event);
       if (event.event === "error") { failed = true; setStatus("cmp-status", event.message, true); }
     });
@@ -397,7 +422,7 @@ async function loadTree() {
   const songs = library.songs.filter((s) => s.works.length);
   setStatus("tree-status", songs.length
     ? `${songs.length} canciones · ${library.links.length} vínculo(s) entre ellas`
-    : "Todavía no hay canciones secuenciadas. Empieza por la pestaña Secuenciar.");
+    : "Todavía no hay canciones analizadas. Empieza por la pestaña Analizar canción.");
 
   const W = 1000, H = clamp(240 + songs.length * 24, 360, 720), R = 30;
   const { nodes, edges } = layout(songs, library.links, W, H);
@@ -423,7 +448,7 @@ async function loadTree() {
       "clip-path": `url(#face-${i})`, preserveAspectRatio: "xMidYMid slice" }),
       svg("circle", { cx: n.x, cy: n.y, r: R, class: "rim" }), label);
     withTip(g, n.song.title, `${KINDS[n.song.kind] || n.song.kind} · ${n.song.writers.length} autor(es)`);
-    const open = () => { location.hash = "#secuenciar"; sequence(n.song.id); };
+    const open = () => { location.hash = "#analizar"; sequence(n.song.id); };
     g.addEventListener("click", open);
     g.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
     root.append(g);
@@ -437,7 +462,7 @@ async function loadTree() {
 
 // ── Pestañas ─────────────────────────────────────────────────────────────────
 function route() {
-  const tab = ["secuenciar", "paternidad", "arbol"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "secuenciar";
+  const tab = ["paternidad", "arbol"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "analizar";
   for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== `view-${tab}`;
   for (const link of document.querySelectorAll(".tabs a")) link.classList.toggle("on", link.dataset.tab === tab);
   hideTip();

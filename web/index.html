@@ -3,40 +3,49 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>El ADN de una canción</title>
+<title>ADNSong — el ADN de una canción</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <div class="glow" aria-hidden="true"></div>
 <header class="top">
-  <a class="brand" href="#secuenciar">
-    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
-      <path d="M9 3c0 8 14 8 14 13S9 21 9 29" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M23 3c0 8-14 8-14 13s14 5 14 13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".45"/>
-      <path d="M11.5 8h9M11.5 24h9M13 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>
+  <a class="brand" href="#analizar">
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <path d="M9 3c0 8 14 8 14 13S9 21 9 29" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M23 3c0 8-14 8-14 13s14 5 14 13" fill="none" stroke="var(--strand)" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+      <path d="M11.5 7.5h9" stroke="var(--s1)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M13 13h6" stroke="var(--s2)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M13 19h6" stroke="var(--s3)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M11.5 24.5h9" stroke="var(--s4)" stroke-width="2.2" stroke-linecap="round"/>
     </svg>
-    <span>El ADN de una canción</span>
+    <span>ADNSong</span>
   </a>
   <nav class="tabs" aria-label="Secciones">
-    <a href="#secuenciar" data-tab="secuenciar">Secuenciar</a>
+    <a href="#analizar" data-tab="analizar">Analizar canción</a>
     <a href="#paternidad" data-tab="paternidad">Prueba de paternidad</a>
     <a href="#arbol" data-tab="arbol">Árbol genealógico</a>
   </nav>
 </header>
 
 <main>
-  <!-- ───────────── Secuenciar ───────────── -->
-  <section id="view-secuenciar" class="view">
+  <!-- ───────────── Analizar canción ───────────── -->
+  <section id="view-analizar" class="view">
     <div class="hero">
       <h1>¿De qué está hecha esta canción?</h1>
-      <p class="lead">Pega un enlace de YouTube. Lo secuenciamos con la API de BMAT y te enseñamos qué obras lleva dentro, quién las escribió y de dónde vienen.</p>
+      <p class="lead">Pega un enlace de YouTube y descubre qué obras lleva dentro, quién las escribió y de dónde vienen.</p>
       <form id="seq-form" class="bar">
         <input id="seq-url" type="text" placeholder="https://www.youtube.com/watch?v=…" aria-label="Enlace de YouTube" required>
-        <button class="primary">Secuenciar</button>
+        <button class="primary">Analizar</button>
       </form>
-      <div id="seq-samples" class="chips" aria-label="Canciones ya secuenciadas"></div>
+      <div id="seq-samples" class="chips" aria-label="Canciones ya analizadas"></div>
       <p id="seq-status" class="status" role="status"></p>
     </div>
+
+    <ol id="seq-how" class="how">
+      <li><b>Pegas un enlace</b><span>Cualquier vídeo de YouTube con música.</span></li>
+      <li><b>BMAT escucha la canción</b><span>Reconoce qué obra suena en cada momento, aunque sea una versión.</span></li>
+      <li><b>Ves su ADN</b><span>De qué está hecha, quién la escribió y de qué otras canciones viene.</span></li>
+    </ol>
 
     <div id="seq-result" hidden>
       <article class="card song-head">
@@ -47,29 +56,36 @@
           <p id="seq-meta" class="muted"></p>
         </div>
       </article>
+      <p id="seq-summary" class="summary"></p>
 
       <article class="card">
-        <div class="card-head">
-          <h3>Doble hélice</h3>
-          <p class="muted">Cada peldaño es un instante de la canción, del color de la obra que suena. Pasa el ratón o haz clic para oírlo en YouTube.</p>
-        </div>
+        <h3 class="q"><span>1</span>¿Qué suena en cada momento?</h3>
+        <p class="muted">La canción de principio a fin, de izquierda a derecha. Cada color es una obra distinta; en gris, lo que no se ha reconocido. Haz clic en cualquier punto para oírlo en YouTube.</p>
+        <div id="seq-legend" class="key"></div>
         <div id="seq-helix" class="helix"></div>
-        <div class="axis muted"><span>0:00</span><span id="seq-end"></span></div>
-        <div id="seq-lanes" class="lanes"></div>
-        <p class="muted small">Una fila por obra: si dos coinciden en el tiempo, suenan a la vez. Lo apagado es una coincidencia débil; lo gris, lo que BMAT no reconoce.</p>
+        <div class="axis muted"><span>0:00 · inicio</span><span id="seq-end"></span></div>
+        <div id="seq-lanes-box" hidden>
+          <p class="muted small lanes-note">Lo mismo, obra por obra. Si dos barras coinciden en vertical, las dos obras suenan a la vez.</p>
+          <div id="seq-lanes" class="lanes"></div>
+        </div>
       </article>
 
       <article id="seq-story" class="card story" hidden>
-        <span class="tag">Deducción de Claude</span>
-        <h3 id="seq-headline"></h3>
+        <h3 class="q"><span>2</span>¿De dónde viene?</h3>
+        <p class="tag">Explicación escrita por Claude (IA) a partir de los créditos</p>
+        <h4 id="seq-headline"></h4>
         <p id="seq-text"></p>
       </article>
 
-      <div id="seq-works" class="works"></div>
+      <div id="seq-credits" class="credits">
+        <h3 class="q"><span>3</span>¿Quién la escribió?</h3>
+        <p class="muted">Los autores acreditados de cada obra son sus genes. <span class="gene inherited demo">así</span> se marcan los que vienen de una canción anterior, según Claude.</p>
+        <div id="seq-works" class="works"></div>
+      </div>
     </div>
   </section>
 
-  <!-- ───────────── Paternidad ───────────── -->
+  <!-- ───────────── Prueba de paternidad ───────────── -->
   <section id="view-paternidad" class="view" hidden>
     <div class="hero">
       <h1>Prueba de paternidad</h1>
@@ -96,38 +112,36 @@
         <div id="cmp-song-b" class="mini"></div>
       </article>
       <article class="card">
-        <div class="card-head">
-          <h3>Gel de autores</h3>
-          <p class="muted">Cada banda es un autor acreditado. Las que se alinean en los dos carriles son genes compartidos.</p>
-        </div>
+        <h3 class="q">Gel de autores</h3>
+        <p class="muted">Cada banda es un autor acreditado. Las que brillan alineadas en los dos carriles son los autores que comparten.</p>
         <div id="cmp-gel" class="gel"></div>
       </article>
     </div>
   </section>
 
-  <!-- ───────────── Árbol ───────────── -->
+  <!-- ───────────── Árbol genealógico ───────────── -->
   <section id="view-arbol" class="view" hidden>
     <div class="hero">
       <h1>Árbol genealógico</h1>
-      <p class="lead">Todas las canciones secuenciadas y lo que las une. Haz clic en una canción para ver su ADN, o en un vínculo para hacer la prueba de paternidad.</p>
+      <p class="lead">Todas las canciones analizadas y lo que las une. Haz clic en una canción para ver su ADN, o en una línea para hacer la prueba de paternidad.</p>
       <p id="tree-status" class="status" role="status"></p>
     </div>
     <article class="card">
       <div id="tree-graph" class="graph"></div>
       <div class="legend muted small">
-        <span><i class="ln solid"></i> misma obra</span>
+        <span><i class="ln solid"></i> son la misma obra</span>
         <span><i class="ln dashed"></i> comparten autores</span>
       </div>
     </article>
     <article class="card">
-      <div class="card-head"><h3>Autores que se repiten</h3></div>
+      <h3 class="q">Autores que se repiten</h3>
       <div id="tree-writers" class="chips"></div>
     </article>
   </section>
 </main>
 
 <div id="tooltip" class="tooltip" hidden></div>
-<footer class="muted small">Hackathon UPF-BMAT · Reconocimiento musical de BMAT · Las historias y los orígenes son deducciones de Claude</footer>
+<footer class="muted small">ADNSong · Hackathon UPF-BMAT · Reconocimiento musical de BMAT · Las explicaciones de origen son deducciones de Claude</footer>
 <script src="/app.js"></script>
 </body>
 </html>

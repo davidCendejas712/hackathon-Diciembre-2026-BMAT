@@ -20,7 +20,7 @@ from .config import WEB
 from .scan import analyze, parse_video_id
 
 log = logging.getLogger(__name__)
-app = FastAPI(title="El ADN de una canción")
+app = FastAPI(title="ADNSong")
 
 BMAT_MESSAGES = {
     "missing_token": "Falta el token de BMAT: define HACKATHON_TOKEN antes de arrancar el servidor.",
