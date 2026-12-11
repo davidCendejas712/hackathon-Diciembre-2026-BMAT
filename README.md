@@ -1,92 +1,38 @@
-# Hackathon Diciembre 2026 · BMAT
+# ADNSong · el ADN de una canción
 
-Hackathon UPF-BMAT Chair on AI & Music (11 dic 2026). Guía oficial: https://hackathon-api.bmat.me/guide
-Documentación de la API para agentes: https://hackathon-api.bmat.me/llms.txt
+Pegas un enlace de YouTube y la canción se despliega como una tira de ADN: de qué otras obras está hecha, en qué segundos y quién las escribió.
 
-## Puesta en marcha
+Lo hicimos en el hackathon de la UPF-BMAT Chair on AI & Music, el 11 de diciembre de 2026, con la [API musical de BMAT](https://hackathon-api.bmat.me/guide).
 
-```powershell
-git clone https://github.com/davidCendejas712/hackathon-Diciembre-2026-BMAT.git
-cd hackathon-Diciembre-2026-BMAT
-pip install -r requirements.txt
-```
+## Qué hace
 
-Pide las claves a la organización y ponlas como variables de entorno (**nunca las subas al repo**):
+La web tiene tres pestañas:
 
-```powershell
-$env:ANTHROPIC_API_KEY = "sk-ant-..."   # Claude
-$env:HACKATHON_TOKEN   = "hk_..."       # BMAT Music API
-```
+- **Analizar canción**: línea de tiempo con cada obra detectada, sus autores y la historia de su origen.
+- **Prueba de paternidad**: compara dos vídeos. ¿Es la misma obra? ¿Comparten autores?
+- **Árbol genealógico**: relaciona todo lo analizado hasta ahora.
 
-macOS/Linux: `export ANTHROPIC_API_KEY=...` y `export HACKATHON_TOKEN=...`
+**BMAT** detecta qué obras suenan y en qué segundos. **Claude** deduce, a partir de los créditos, si cada obra es una versión, un sample o una coincidencia dudosa. Sin Claude la web funciona, pero sin la historia. Es lo que destapa los samples, porque BMAT no los da como tramo aparte.
 
-Comprueba que funcionan:
+## Cómo leer los números
 
-```powershell
-python test_setup.py
-```
+- **Reconocido el X %**: parte del vídeo en la que BMAT identificó alguna obra. Es cobertura, no fiabilidad.
+- **Confianza** de un tramo: valor que devuelve BMAT. No se puede comparar entre los presets `hendu` y `attune`.
+- **Parentesco X %**: 100 % si las dos canciones comparten obra. Si no, es la proporción de autores compartidos (índice de Jaccard), no una probabilidad.
+- **Certeza alta/media/baja**: la decide Claude. Es una deducción, no un dato de BMAT.
 
-### Con uv (alternativa)
+## Documentación
 
-```sh
-uv sync                                   # crea .venv con pyproject.toml/uv.lock
-printf 'ANTHROPIC_API_KEY=sk-ant-...\nHACKATHON_TOKEN=hk_...\n' > .env   # pon tus claves; .env está en .gitignore
-uv run --env-file .env test_setup.py
-uv run --env-file .env match_youtube.py 1oyOVUyNisQ
-```
-
-## Scripts
-
-- `test_setup.py`: prueba la clave de Claude y el token de BMAT.
-- `match_youtube.py <youtube_id> [hendu|attune] [start]`: identifica la canción de un vídeo.
-  Ejemplo: `python match_youtube.py 1oyOVUyNisQ`
-- `techno_id.py <youtube_id>`: tracklist de un DJ set de techno con embeddings (ver abajo).
-
-## Track ID para techno (`techno_id.py`)
-
-Identifica los temas de un DJ set de techno de YouTube.
-
-```sh
-uv run --env-file .env techno_id.py GJkuTx1DQzg   # Amelie Lens @ Atomium (Cercle)
-```
-
-Por qué así: `/v1/match` no reconoce techno (probado con un set de vinilo old school y con el de
-Amelie Lens: 0 aciertos, y tampoco reconoce los originales sin mezclar). Pero los **embeddings**
-salen del audio, no del índice: con un catálogo propio, cada trozo del set encuentra su tema original
-(6/6 en la prueba con 12 temas).
-
-Cómo funciona:
-1. Lee el tracklist de la descripción del vídeo (`mm:ss Artista - Título`).
-2. Busca y descarga con yt-dlp el set y cada tema (la API rechaza audios de más de 100 MB).
-3. Pide embeddings `attune` (huella fina, 0,5 s) y `hendu` (obra, 10 s) de trozos de 60 s del set y de cada tema.
-4. Por cada casilla de 30 s del set, el tema con mayor similitud (attune primero, hendu si no llega al umbral; si ninguno, "ID").
-5. Compara con el tracklist real y escribe `fullfine/<id>.html` (línea de tiempo y % de acierto) y `data/<id>/result.json`.
-
-Comparar con otro tracklist (CSV `Start,End,Artist,Title`) sin volver a llamar a la API:
-
-```sh
-uv run --env-file .env techno_id.py GJkuTx1DQzg --render-only --compare fullfine/GJkuTx1DQzg.external.csv
-```
-
-Necesita `yt-dlp` y `ffmpeg`. Audio y embeddings se cachean en `data/` (ignorado por git).
+- [La idea](docs/idea.md): qué hemos comprobado con la API y qué falta validar.
+- [Arquitectura](docs/arquitectura.md): flujo, reglas de clasificación y límites de la API de BMAT.
+- [API del backend](docs/api.md): lo que devuelve cada endpoint.
+- [Experimentos de Fullfine](fullfine/README.md): Track ID para techno e identidad sonora de Flug, con sus presentaciones.
 
 ## Claude Code con la clave del equipo
 
 ```powershell
 npm install -g @anthropic-ai/claude-code@latest
-$env:ANTHROPIC_API_KEY = "sk-ant-..."
-claude --model claude-fable-5-2
+claude --model claude-sonnet-5-5
 ```
 
-Usa `/status` para confirmar que usa la API key. El equipo tiene ~20 € de crédito: Fable es el modelo más caro, cambia a Sonnet con `/model` para tareas sencillas.
-
-## Notas de la API de BMAT
-
-- Base URL: `https://hackathon-api.bmat.me`. Cabecera: `Authorization: Bearer $HACKATHON_TOKEN`.
-- `POST /v1/match`: `file` **o** `youtube_id` (ID de 11 caracteres, no URL), `preset`, `start`, `other_matches`.
-- `POST /v1/embeddings`: mismos campos + `format` (`json` | `embed`).
-- `GET /v1/youtube/{id}`: descarga el audio en mp3.
-- Presets: `hendu` (obra: covers, directos; ≥30 s) y `attune` (grabación exacta; 10–15 s). Las confianzas no son comparables entre presets.
-- Analiza 60 s por llamada; para pistas largas usa `start=60, 120, ...`.
-- Máx. ~4 peticiones simultáneas por equipo (servidor compartido). Reintenta solo 429/502/503/504.
-- `matches` vacío = no está en el índice (no es un error).
+Usa `/status` para confirmar que usa la API key. El equipo tiene unos 20 € de crédito. Reserva Fable (`/model claude-fable-5-2`), el modelo más caro, para las tareas difíciles.

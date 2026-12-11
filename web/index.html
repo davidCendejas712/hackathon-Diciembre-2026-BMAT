@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ADNSong — el ADN de una canción</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<header class="top">
+  <a class="brand" href="#analizar">
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <path d="M9 3c0 8 14 8 14 13S9 21 9 29" fill="none" stroke="var(--ink)" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M23 3c0 8-14 8-14 13s14 5 14 13" fill="none" stroke="var(--strand)" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+      <path d="M11.5 7.5h9" stroke="var(--s1)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M13 13h6" stroke="var(--s2)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M13 19h6" stroke="var(--s3)" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M11.5 24.5h9" stroke="var(--s4)" stroke-width="2.2" stroke-linecap="round"/>
+    </svg>
+    <span>ADNSong</span>
+  </a>
+  <nav class="tabs" aria-label="Secciones">
+    <a href="#analizar" data-tab="analizar">Analizar canción</a>
+    <a href="#paternidad" data-tab="paternidad">Prueba de paternidad</a>
+    <a href="#arbol" data-tab="arbol">Árbol genealógico</a>
+  </nav>
+</header>
+
+<main>
+  <!-- ───────────── Analizar canción ───────────── -->
+  <section id="view-analizar" class="view">
+    <div class="hero">
+      <h1>¿De qué está hecha esta canción?</h1>
+      <p class="lead">Pega un enlace de YouTube y descubre qué obras lleva dentro, quién las escribió y de dónde vienen.</p>
+      <form id="seq-form" class="bar">
+        <input id="seq-url" type="text" placeholder="https://www.youtube.com/watch?v=…" aria-label="Enlace de YouTube" required>
+        <button class="primary">Analizar</button>
+      </form>
+      <div id="seq-samples" class="chips" aria-label="Canciones ya analizadas"></div>
+      <p id="seq-status" class="status" role="status"></p>
+    </div>
+
+    <ol id="seq-how" class="how">
+      <li><b>Pegas un enlace</b><span>Cualquier vídeo de YouTube con música.</span></li>
+      <li><b>BMAT escucha la canción</b><span>Reconoce qué obra suena en cada momento, aunque sea una versión.</span></li>
+      <li><b>Ves su ADN</b><span>De qué está hecha, quién la escribió y de qué otras canciones viene.</span></li>
+    </ol>
+
+    <div id="seq-result" hidden>
+      <article class="card song-head">
+        <img id="seq-thumb" alt="" width="160" height="90">
+        <div>
+          <span id="seq-kind" class="badge"></span>
+          <h2 id="seq-title"></h2>
+          <p id="seq-meta" class="muted"></p>
+        </div>
+      </article>
+      <p id="seq-summary" class="summary"></p>
+
+      <article class="card">
+        <h3 class="q"><span>1</span>¿Qué suena en cada momento?</h3>
+        <p class="muted">La canción de principio a fin, de izquierda a derecha. Cada color es una obra distinta; en gris, lo que no se ha reconocido. Haz clic en cualquier punto para oírlo en YouTube.</p>
+        <div id="seq-legend" class="key"></div>
+        <div id="seq-helix" class="helix"></div>
+        <div class="axis muted"><span>0:00 · inicio</span><span id="seq-end"></span></div>
+        <div id="seq-lanes-box" hidden>
+          <p class="muted small lanes-note">Lo mismo, obra por obra. Si dos barras coinciden en vertical, las dos obras suenan a la vez.</p>
+          <div id="seq-lanes" class="lanes"></div>
+        </div>
+      </article>
+
+      <article id="seq-story" class="card story" hidden>
+        <h3 class="q"><span>2</span>¿De dónde viene?</h3>
+        <p class="tag">Explicación escrita por Claude (IA) a partir de los créditos</p>
+        <h4 id="seq-headline"></h4>
+        <p id="seq-text"></p>
+      </article>
+
+      <div id="seq-credits" class="credits">
+        <h3 class="q"><span>3</span>¿Quién la escribió?</h3>
+        <p class="muted">Los autores acreditados de cada obra son sus genes. <span class="gene inherited demo">así</span> se marcan los que vienen de una canción anterior, según Claude.</p>
+        <div id="seq-works" class="works"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── Prueba de paternidad ───────────── -->
+  <section id="view-paternidad" class="view" hidden>
+    <div class="hero">
+      <h1>Prueba de paternidad</h1>
+      <p class="lead">Dos canciones, un veredicto: ¿son la misma obra, comparten autores o no tienen nada que ver?</p>
+      <form id="cmp-form" class="bar two">
+        <input id="cmp-a" type="text" placeholder="Enlace de la canción A" aria-label="Canción A" required>
+        <input id="cmp-b" type="text" placeholder="Enlace de la canción B" aria-label="Canción B" required>
+        <button class="primary">Hacer la prueba</button>
+      </form>
+      <div class="chips">
+        <button type="button" class="chip" data-a="rog8ou-ZepE" data-b="a01QQZyl-_I">Ice Ice Baby vs Under Pressure</button>
+      </div>
+      <p id="cmp-status" class="status" role="status"></p>
+    </div>
+
+    <div id="cmp-result" hidden>
+      <article class="card verdict">
+        <div id="cmp-song-a" class="mini"></div>
+        <div class="verdict-mid">
+          <div id="cmp-ring" class="ring"></div>
+          <h2 id="cmp-label"></h2>
+          <p id="cmp-explanation" class="muted"></p>
+        </div>
+        <div id="cmp-song-b" class="mini"></div>
+      </article>
+      <article class="card">
+        <h3 class="q">Gel de autores</h3>
+        <p class="muted">Cada banda es un autor acreditado. Las que brillan alineadas en los dos carriles son los autores que comparten.</p>
+        <div id="cmp-gel" class="gel"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ───────────── Árbol genealógico ───────────── -->
+  <section id="view-arbol" class="view" hidden>
+    <div class="hero">
+      <h1>Árbol genealógico</h1>
+      <p class="lead">Todas las canciones analizadas y lo que las une. Haz clic en una canción para ver su ADN, o en una línea para hacer la prueba de paternidad.</p>
+      <p id="tree-status" class="status" role="status"></p>
+    </div>
+    <article class="card">
+      <div id="tree-graph" class="graph"></div>
+      <div class="legend muted small">
+        <span><i class="ln solid"></i> son la misma obra</span>
+        <span><i class="ln dashed"></i> comparten autores</span>
+      </div>
+    </article>
+    <article class="card">
+      <h3 class="q">Autores que se repiten</h3>
+      <div id="tree-writers" class="chips"></div>
+    </article>
+  </section>
+</main>
+
+<div id="tooltip" class="tooltip" hidden></div>
+<footer class="muted small">ADNSong · Hackathon UPF-BMAT · Reconocimiento musical de BMAT · Las explicaciones de origen son deducciones de Claude</footer>
+<script src="/app.js"></script>
+</body>
+</html>

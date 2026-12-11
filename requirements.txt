@@ -2,3 +2,8 @@ requests
 anthropic
 numpy
 mutagen
+fastapi
+uvicorn
+# evita 'Decompressor.decompress() got an unexpected keyword argument output_buffer_limit' (conda)
+brotli>=1.2
+brotlicffi>=1.2
