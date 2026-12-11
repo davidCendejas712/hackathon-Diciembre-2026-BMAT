@@ -158,6 +158,15 @@ b { color: var(--text-primary); font-weight: 500; }
 </section>
 
 <section class="slide">
+  <div class="kicker">Flug como remixer</div>
+  <h2>¿Tiene Flug firma como remixer?</h2>
+  <p style="margin:-2vh 0 2vh">De cada remix, ¿el remix que más se le parece es del mismo productor?</p>
+  <svg class="chart" id="remix" height="250"></svg>
+  <p class="lead note">Remezcla temas de artistas muy distintos, pero sus remixes se reconocen entre sí: <b>su mano se oye</b>. Los que otros hacen de sus temas, no.</p>
+  <p class="note" style="font-size:2vh">Indicio claro, no prueba: 87 remixes, previews de 30 s, p = 0,02. No es la época ni el sello. Sin los originales no medimos cuánto los transforma.</p>
+</section>
+
+<section class="slide">
   <div class="kicker">Conclusiones</div>
   <h1 style="max-width:22ch">Un EP es una idea.<br>Una carrera, muchas.<br>Un sello, una familia.</h1>
   <p class="lead" id="concl"></p>
@@ -309,6 +318,34 @@ document.getElementById("stats").innerHTML = [
   document.getElementById("label-text").innerHTML =
     `Los invitados se parecen a Flug (<b class="num">${fmt(D.label_vs_flug)}</b>) tanto como Flug a sí mismo ` +
     `(<b class="num">${fmt(D.flug_in_label)}</b>).<br><br>Ficha artistas que suenan a él, <b>y más compactos que él</b>.`;
+})();
+
+/* ---------- Remixes (cifras de remixes.py, hendu, 87 remixes) ---------- */
+(function remix() {
+  const R = [
+    { name: "Remixes de Flug", note: "48 remixes de temas de otros", v: 0.73, chance: 0.55, fill: "var(--productor)" },
+    { name: "Remixes de sus temas", note: "39, hechos por otros productores", v: 0.51, chance: 0.45, fill: "var(--ref)" },
+  ];
+  const svg = document.getElementById("remix");
+  const W = svg.clientWidth || 1300, H = 250, left = 300, right = 160, rowH = 90, barH = 30;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const x = v => left + v * (W - left - right);
+  const pc = v => Math.round(v * 100) + " %";
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+    el("line", { x1: x(t), x2: x(t), y1: 4, y2: H - 30, stroke: "var(--grid)" }, svg);
+    text(svg, x(t), H - 8, pc(t), { "text-anchor": "middle", class: "tick", fill: "var(--text-secondary)" });
+  }
+  R.forEach((r, i) => {
+    const y = 20 + i * rowH, g = el("g", {}, svg);
+    text(g, left - 18, y + 14, r.name, { "text-anchor": "end", "font-size": 19 });
+    text(g, left - 18, y + 34, r.note, { "text-anchor": "end", "font-size": 13, fill: "var(--text-secondary)" });
+    bar(g, left, y, x(r.v) - left, barH, r.fill);
+    el("line", { x1: x(r.chance), x2: x(r.chance), y1: y - 8, y2: y + barH + 8, stroke: "var(--text-primary)", "stroke-width": 2, "stroke-dasharray": "4 3" }, g);
+    text(g, x(r.v) + 10, y + 21, pc(r.v), { "font-family": "IBM Plex Mono, monospace", "font-size": 18 });
+    text(g, x(r.chance), y + barH + 24, "azar " + pc(r.chance), { "text-anchor": "middle", "font-size": 13, fill: "var(--text-secondary)" });
+    el("rect", { x: 0, y: y - 10, width: W, height: rowH - 4, fill: "transparent" }, g);
+    hover(g, `<b>${r.name}</b><br>${r.note}<br>El remix más parecido es del mismo productor el <b>${pc(r.v)}</b> de las veces (azar: ${pc(r.chance)})`);
+  });
 })();
 
 /* ---------- Conclusiones ---------- */
