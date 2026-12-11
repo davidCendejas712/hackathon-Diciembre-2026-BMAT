@@ -1,8 +1,8 @@
-# ADNSong · el ADN de una canción (Hackathon BMAT, diciembre 2026)
+# ADNSong · el ADN de una canción
 
 Pegas un enlace de YouTube y la canción se despliega como una tira de ADN: de qué otras obras está hecha, en qué segundos y quién las escribió.
 
-Hackathon UPF-BMAT Chair on AI & Music (11 dic 2026) · [Guía oficial](https://hackathon-api.bmat.me/guide) · [API para agentes](https://hackathon-api.bmat.me/llms.txt)
+Lo hicimos en el hackathon de la UPF-BMAT Chair on AI & Music, el 11 de diciembre de 2026, con la [API musical de BMAT](https://hackathon-api.bmat.me/guide).
 
 ## Qué hace
 
