@@ -212,6 +212,7 @@ function renderWorks(dna) {
       card.append(el("p", { class: "label", text: `Otras grabaciones de la misma obra (${w.versions_total})` }),
         el("ul", { class: "versions" }, ...w.versions.slice(0, 5).map((v) => el("li", { text: `${v.artist} — ${v.title}` }))));
     }
+    card.append(similarityPicker(dna, w));
     return card;
   }));
 }
@@ -234,6 +235,7 @@ function renderDna(dna) {
   helix.paint(dna);
   renderLanes(dna);
   renderWorks(dna);
+  currentDna = dna;
   $("seq-story").hidden = true;
   $("seq-result").hidden = false;
 }
@@ -252,9 +254,10 @@ function renderStory(story) {
       if (plain(gene.textContent).split(/\s+/).some((t) => inherited.includes(t))) gene.classList.add("inherited");
     }
     const source = origin.source_title ? ` ← ${origin.source_title} (${origin.source_artist})` : "";
-    card.append(el("div", { class: "origin" },
+    // Antes del selector de parecido musical, que cierra la tarjeta.
+    card.insertBefore(el("div", { class: "origin" },
       el("strong", { text: `${RELATIONS[origin.relation] || origin.relation}${source}` }),
-      el("span", { text: `${origin.explanation} Deducción de Claude, certeza ${origin.certainty}.` })));
+      el("span", { text: `${origin.explanation} Deducción de Claude, certeza ${origin.certainty}.` })), card.querySelector(".sim-pick"));
   }
 }
 
@@ -263,6 +266,8 @@ async function sequence(url) {
   const button = $("seq-form").querySelector("button");
   $("seq-url").value = url;
   $("seq-result").hidden = true;
+  $("sim").hidden = true;
+  simRun++;
   button.disabled = true;
   setStatus("seq-status", "Descargando el audio… con BMAT puede tardar desde medio minuto hasta varios minutos.");
   let failed = false, videoId = null, event_title = "";
@@ -319,6 +324,189 @@ async function loadSamples() {
 }
 
 $("seq-form").addEventListener("submit", (e) => { e.preventDefault(); sequence($("seq-url").value); });
+
+// ── Parecido musical por secciones (Essentia) ────────────────────────────────
+const DIMS = { melody: "Melodía", harmony: "Armonía", rhythm: "Ritmo", timbre: "Timbre", genre: "Género" };
+const LEVELS = { alta: "similitud alta", media: "similitud media", baja: "similitud baja" };
+const NOTES = { C: "Do", "C#": "Do♯", D: "Re", Eb: "Mi♭", E: "Mi", F: "Fa", "F#": "Fa♯", G: "Sol", Ab: "La♭", A: "La", Bb: "Si♭", B: "Si" };
+const keyName = (key, scale) => `${NOTES[key] || key} ${scale === "minor" ? "menor" : "mayor"}`;
+const score100 = (v) => (v == null ? "—" : String(Math.round(v * 100)));
+// Escala secuencial de un solo tono: del fondo (nada en común) al acento (muy parecido).
+const shade = (v) => (v == null ? "var(--none)" : `color-mix(in oklab, var(--accent) ${Math.round(12 + 88 * v)}%, var(--surface-2))`);
+let currentDna = null, simRun = 0, simResult = null, simDim = "total";
+
+function similarityPicker(dna, work) {
+  const pick = (label, cand) => {
+    const chip = el("button", { type: "button", class: "chip", text: label });
+    chip.addEventListener("click", () => similar(dna.video.id, cand));
+    return chip;
+  };
+  const input = el("input", { type: "text", placeholder: "…o pega el enlace de otra grabación", "aria-label": "Enlace de YouTube del candidato" });
+  const form = el("form", { class: "bar mini-bar" }, input, el("button", { class: "primary", text: "Comparar" }));
+  form.addEventListener("submit", (e) => { e.preventDefault(); if (input.value.trim()) similar(dna.video.id, { link: input.value.trim(), label: "el enlace pegado" }); });
+  return el("div", { class: "sim-pick" },
+    el("p", { class: "label", text: "¿Cuánto se parece musicalmente? (Essentia)" }),
+    el("div", { class: "chips" },
+      pick(`${work.artist} (referencia)`, { title: work.title, artist: work.artist }),
+      ...work.versions.slice(0, 4).map((v) => pick(v.artist, { title: v.title, artist: v.artist }))),
+    form);
+}
+
+async function similar(videoId, cand) {
+  const run = ++simRun;
+  $("sim").hidden = false;
+  $("sim-body").hidden = true;
+  $("sim").scrollIntoView({ behavior: "smooth", block: "start" });
+  setStatus("sim-status", "Preparando la comparación…");
+  const params = new URLSearchParams({ url: videoId });
+  if (cand.link) params.set("candidate", cand.link);
+  else { params.set("title", cand.title); params.set("artist", cand.artist); }
+  let failed = false;
+  try {
+    await stream(`/api/similarity?${params}`, (event) => {
+      if (run !== simRun) return;
+      if (event.event === "step") setStatus("sim-status", event.message);
+      if (event.event === "similarity") renderSimilarity(event);
+      if (event.event === "error") { failed = true; setStatus("sim-status", event.message, true); }
+    });
+    if (!failed && run === simRun) setStatus("sim-status", "");
+  } catch (error) {
+    if (run === simRun) setStatus("sim-status", error.message, true);
+  }
+}
+
+function songFacts(song) {
+  return [keyName(song.key, song.scale), `${Math.round(song.bpm)} BPM`, song.genres.slice(0, 2).map((g) => g.style).join(", ")].filter(Boolean).join(" · ");
+}
+
+function renderSimilarity({ query, candidate, comparison: c }) {
+  simResult = { query, candidate, c };
+  const side = (id, title, song, tag) => el("a", { class: "sim-song", href: watch(id), target: "_blank", rel: "noopener" },
+    el("img", { src: thumb(id), alt: "", width: 160, height: 90 }),
+    el("span", { class: "side", text: tag }), el("strong", { text: title || id }),
+    el("span", { class: "muted small", text: songFacts(song) }));
+  const shift = c.transposition === 0 ? "En el mismo tono" : `Candidato transportado ${c.transposition > 0 ? "+" : ""}${c.transposition} semitono(s)`;
+  $("sim-head").replaceChildren(
+    side(query.id, currentDna?.video.title, query, "Esta canción"),
+    el("div", { class: "sim-score" },
+      el("span", { class: "big", text: score100(c.overall.total) }),
+      el("span", { class: "muted small", text: "de 100" }),
+      el("strong", { text: LEVELS[c.level] }),
+      el("span", { class: "muted small", text: shift })),
+    side(candidate.id, candidate.title, candidate, "Candidato"));
+
+  $("sim-dims").replaceChildren(...Object.entries(DIMS).map(([dim, name]) => {
+    const v = c.overall[dim];
+    const row = el("div", { class: "dim", role: "row" },
+      el("span", { role: "rowheader", text: name }),
+      el("span", { class: "meter", role: "cell" }, el("i", { style: { width: `${v == null ? 0 : Math.max(2, 100 * v)}%` } })),
+      el("b", { role: "cell", text: v == null ? "sin datos" : score100(v) }));
+    withTip(row, name, v == null ? "No se pudo medir (p. ej. sin voz principal)." : `${score100(v)} de 100, media de las mejores parejas de secciones`);
+    return row;
+  }));
+
+  renderPairs(query, candidate, c);
+  renderLists(query, candidate, c);
+  renderMatrixControls();
+  renderMatrix();
+  $("sim-body").hidden = false;
+}
+
+const sectionName = (s) => `${s.label} · ${clock(s.start)}–${clock(s.end)}`;
+
+function pairDetail(b, candidateSection) {
+  const dims = Object.entries(DIMS).map(([d, n]) => `${n} ${b[d] == null ? "—" : score100(b[d])}`).join(" · ");
+  return `Se parece más a ${sectionName(candidateSection)} del candidato. ${dims}`;
+}
+
+function renderPairs(query, candidate, c) {
+  const W = 1000, H = 210, pad = 70, strip = 30, yq = 26, yc = H - strip - 14;
+  const xq = (t) => pad + ((W - pad - 8) * t) / query.duration;
+  const xc = (t) => pad + ((W - pad - 8) * t) / candidate.duration;
+  const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Emparejamiento de secciones entre las dos canciones" });
+  const text = (x, y, value, attrs = {}) => { const t = svg("text", { x, y, ...attrs }); t.textContent = value; return t; };
+  root.append(text(0, yq + 20, "Esta", { class: "axis-label" }), text(0, yc + 20, "Candidato", { class: "axis-label" }));
+
+  // Enlaces primero, para que queden por debajo de las secciones.
+  for (const b of [...c.best].sort((a, b2) => a.total - b2.total)) {
+    const q = query.sections[b.query], k = candidate.sections[b.candidate];
+    const x1 = (xq(q.start) + xq(q.end)) / 2, x2 = (xc(k.start) + xc(k.end)) / 2;
+    const path = svg("path", { d: `M${x1},${yq + strip} C${x1},${H / 2} ${x2},${H / 2} ${x2},${yc}`, fill: "none",
+      stroke: shade(b.total), "stroke-width": 2 + 5 * b.total, "stroke-linecap": "round", class: "link-pair" });
+    withTip(path, `${sectionName(q)} → ${score100(b.total)} (${LEVELS[b.level]})`, pairDetail(b, k));
+    root.append(path);
+  }
+  const block = (x0, x1, y, fill, label, title, detail) => {
+    const g = svg("g", { class: "sec" });
+    g.append(svg("rect", { x: x0 + 1, y, width: Math.max(2, x1 - x0 - 2), height: strip, rx: 4, fill }));
+    if (x1 - x0 > 18) g.append(text((x0 + x1) / 2, y + 20, label, { "text-anchor": "middle", class: "sec-label" }));
+    withTip(g, title, detail);
+    return g;
+  };
+  query.sections.forEach((s, i) => {
+    const b = c.best[i], k = candidate.sections[b.candidate];
+    root.append(block(xq(s.start), xq(s.end), yq, shade(b.total), s.label, `${sectionName(s)} · ${score100(b.total)} (${LEVELS[b.level]})`, pairDetail(b, k)));
+  });
+  const used = new Set(c.best.map((b) => b.candidate));
+  candidate.sections.forEach((s, j) => {
+    root.append(block(xc(s.start), xc(s.end), yc, used.has(j) ? "var(--surface-2)" : "var(--none)", s.label, sectionName(s),
+      `${keyName(s.key, s.scale)} · ${Math.round(s.bpm)} BPM${used.has(j) ? "" : " · ninguna sección de esta canción la elige"}`));
+  });
+  root.append(text(pad, H - 1, "0:00", { class: "axis-label" }), text(W - 8, H - 1, clock(candidate.duration), { class: "axis-label", "text-anchor": "end" }),
+    text(W - 8, 12, clock(query.duration), { class: "axis-label", "text-anchor": "end" }));
+  $("sim-pairs").replaceChildren(root);
+}
+
+function reason(b, strong) {
+  const dims = Object.entries(DIMS).filter(([d]) => b[d] != null).sort((x, y) => (strong ? b[y[0]] - b[x[0]] : b[x[0]] - b[y[0]]));
+  const named = dims.slice(0, 2).map(([d, n]) => `${n.toLowerCase()} ${score100(b[d])}`).join(" y ");
+  const noVoice = b.melody == null ? " Sin voz principal clara: la melodía no cuenta." : "";
+  return `${strong ? "Sobre todo por" : "Falla en"} ${named}.${noVoice}`;
+}
+
+function renderLists(query, candidate, c) {
+  const item = (b, strong) => {
+    const q = query.sections[b.query], k = candidate.sections[b.candidate];
+    const li = el("li", {},
+      el("a", { href: watch(query.id, q.start), target: "_blank", rel: "noopener", text: sectionName(q) }),
+      el("span", { class: "muted", text: ` ↔ ${k.label} ${clock(k.start)} del candidato · ` }),
+      el("b", { text: score100(b.total) }),
+      el("span", { class: "muted small block", text: reason(b, strong) }));
+    li.prepend(el("i", { class: "swatch", style: { background: shade(b.total) } }));
+    return li;
+  };
+  const high = c.best.filter((b) => b.level === "alta").sort((a, b) => b.total - a.total).slice(0, 4);
+  const low = c.best.filter((b) => b.level === "baja").sort((a, b) => a.total - b.total).slice(0, 4);
+  $("sim-high").replaceChildren(...(high.length ? high.map((b) => item(b, true)) : [el("li", { class: "muted", text: "Ninguna sección llega a similitud alta." })]));
+  $("sim-low").replaceChildren(...(low.length ? low.map((b) => item(b, false)) : [el("li", { class: "muted", text: "Ninguna sección se queda en similitud baja." })]));
+}
+
+function renderMatrixControls() {
+  $("sim-matrix-ctl").replaceChildren(...[["total", "Total"], ...Object.entries(DIMS)].map(([dim, name]) => {
+    const chip = el("button", { type: "button", class: `chip${dim === simDim ? " on" : ""}`, text: name, "aria-pressed": String(dim === simDim) });
+    chip.addEventListener("click", () => { simDim = dim; renderMatrixControls(); renderMatrix(); });
+    return chip;
+  }));
+}
+
+function renderMatrix() {
+  const { query, candidate, c } = simResult;
+  const values = simDim === "total" ? c.matrix : c.matrix_by_dimension[simDim];
+  const grid = el("div", { class: "grid", role: "table", style: { gridTemplateColumns: `minmax(92px, auto) repeat(${candidate.sections.length}, minmax(22px, 1fr))` } });
+  grid.append(el("span", { class: "corner muted small", text: "↓ esta · →" }),
+    ...candidate.sections.map((s) => { const h = el("span", { class: "col-head", role: "columnheader", text: s.label }); withTip(h, sectionName(s), keyName(s.key, s.scale)); return h; }));
+  query.sections.forEach((s, i) => {
+    grid.append(el("span", { class: "row-head", role: "rowheader", text: sectionName(s) }));
+    values[i].forEach((v, j) => {
+      const cell = el("span", { class: `cell${c.best[i].candidate === j ? " best" : ""}`, role: "cell", style: { background: shade(v) },
+        "aria-label": `${sectionName(s)} con ${sectionName(candidate.sections[j])}: ${score100(v)}` });
+      withTip(cell, `${sectionName(s)} ↔ ${sectionName(candidate.sections[j])}`,
+        `${simDim === "total" ? "Total" : DIMS[simDim]}: ${v == null ? "sin datos (sin voz principal)" : `${score100(v)} de 100`}${c.best[i].candidate === j ? " · su mejor pareja" : ""}`);
+      grid.append(cell);
+    });
+  });
+  $("sim-matrix").replaceChildren(grid);
+}
 
 // ── Prueba de paternidad ─────────────────────────────────────────────────────
 function miniSong(song, side) {

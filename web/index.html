@@ -82,6 +82,28 @@
         <p class="muted">Los autores acreditados de cada obra son sus genes. <span class="gene inherited demo">así</span> se marcan los que vienen de una canción anterior, según Claude.</p>
         <div id="seq-works" class="works"></div>
       </div>
+
+      <article id="sim" class="card" hidden>
+        <div class="card-head">
+          <h3>Parecido musical por secciones</h3>
+          <p class="muted">Essentia divide las dos grabaciones en secciones y compara cada parte en melodía, armonía, ritmo, timbre y género.</p>
+        </div>
+        <p id="sim-status" class="status" role="status"></p>
+        <div id="sim-body" hidden>
+          <div id="sim-head" class="sim-head"></div>
+          <div id="sim-dims" class="dims" role="table" aria-label="Parecido por dimensión"></div>
+          <p class="label">Cada sección de esta canción, unida a la sección del candidato que más se le parece</p>
+          <div id="sim-pairs" class="pairs"></div>
+          <div class="sim-lists">
+            <div><p class="label">Lo que más se parece</p><ul id="sim-high" class="sim-list"></ul></div>
+            <div><p class="label">Lo que menos se parece</p><ul id="sim-low" class="sim-list"></ul></div>
+          </div>
+          <p class="label">Matriz de similitud: filas, secciones de esta canción; columnas, secciones del candidato</p>
+          <div id="sim-matrix-ctl" class="chips" role="group" aria-label="Dimensión de la matriz"></div>
+          <div id="sim-matrix" class="matrix"></div>
+          <p class="muted small">Escala de 0 a 100 calibrada con pocos ejemplos: entre versiones de una misma obra suele salir 45–60; entre canciones sin relación, ~15. Sirve para comparar partes, no es una probabilidad. Melodía y armonía se comparan después de llevar el candidato al tono de esta canción.</p>
+        </div>
+      </article>
     </div>
   </section>
 
