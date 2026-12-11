@@ -65,6 +65,21 @@ def yt_info(ref):
     return j
 
 
+def yt_search(queries, exclude=(), n=5, max_len=900):
+    """Primer resultado de YouTube con duracion de tema (no un DJ set), o None.
+
+    Prueba las busquedas en orden. yt-dlp no devuelve nada si la busqueda lleva '&', y
+    YouTube a veces no encuentra "artista titulo" pero si "titulo artista".
+    """
+    for q in queries:
+        q = re.sub(r"\s+", " ", re.sub(r"[&,()\[\]]| ft\.? | feat\.? ", " ", q)).strip()
+        out = json.loads(run(["yt-dlp", "--flat-playlist", "--no-warnings", "-J", "--", f"ytsearch{n}:{q}"]))
+        for e in out.get("entries") or []:
+            if e.get("id") not in exclude and e.get("duration") and 60 <= e["duration"] <= max_len:
+                return e
+    return None
+
+
 def yt_audio(video_id, dest):
     if not dest.exists():
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -133,11 +148,14 @@ def duration(path):
 
 # ---------- pipeline ----------
 
-def build_catalog(tracks, pool, n_windows):
+def build_catalog(tracks, pool, n_windows, exclude=()):
     """Busca cada tema en YouTube, lo descarga y prepara hasta n_windows trozos de 60 s."""
     def find(tr):
         try:
-            info = yt_info(f"ytsearch1:{tr['name']}")
+            artists = [x.strip() for x in re.split(r"&|,| ft\.? | feat\.? ", tr["artist"]) if x.strip()]
+            info = yt_search([tr["name"], f"{tr['title']} {tr['artist']}"] + [f"{tr['title']} {x}" for x in artists[1:]], exclude)
+            if info is None:
+                raise LookupError("ningun resultado con duracion de tema")
             vid = info["id"]
             src = yt_audio(vid, CAT / f"{vid}.mp3")
             dur = duration(src)
@@ -184,7 +202,7 @@ def main():
     pool = ThreadPoolExecutor(4)  # maximo ~4 peticiones simultaneas por equipo
     print("Descargando set y catalogo...")
     set_mp3 = pool.submit(yt_audio, vid, work / "set.mp3")
-    catalog = build_catalog(known, ThreadPoolExecutor(6), a.windows)
+    catalog = build_catalog(known, ThreadPoolExecutor(6), a.windows, exclude={vid})
     set_mp3 = set_mp3.result()
     set_dur = duration(set_mp3)
     set_clips = [(s, clip(set_mp3, s, work / "clips" / f"set_{s:05d}.mp3")) for s in range(0, int(set_dur), 60)]
@@ -277,7 +295,7 @@ def main():
               "tracklist": tracklist, "detected": detected, "rows": rows,
               "params": vars(a)}
     work.mkdir(parents=True, exist_ok=True)
-    (work / "result.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
+    (work / "result.json").write_text(json.dumps(result, indent=1, ensure_ascii=False, default=str))
     REPORTS.mkdir(exist_ok=True)
     out = REPORTS / f"{vid}.html"
     out.write_text(render(result, load_compare(a.compare) if a.compare else None,
