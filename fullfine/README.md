@@ -2,6 +2,14 @@
 
 Dos experimentos con los embeddings de BMAT, cada uno con su presentación en esta carpeta. El código está en la raíz del repo.
 
+Para abrir una presentación desde la raíz:
+
+```sh
+python presentacion.py            # identidad sonora de Flug
+python presentacion.py techno     # Track ID para techno
+python presentacion.py --lista    # todas
+```
+
 ## Puesta en marcha (uv)
 
 ```sh
