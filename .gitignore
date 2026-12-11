@@ -3,4 +3,6 @@
 __pycache__/
 *.mp3
 .venv/
-.cache/
+# De la cache se suben los analisis (JSON); el audio y los modelos no
+.cache/audio/
+.cache/models/
