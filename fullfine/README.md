@@ -42,7 +42,7 @@ uv run slides.py                                                               #
 
 ## Track ID para techno (`techno_id.py`)
 
-Presentación: [`techno_id_slides.html`](techno_id_slides.html), generada con `uv run --env-file .env python techno_slides.py` (plantilla `techno_slides_template.html`; las cifras salen de `data/<id>/result.json`, `<id>.apple.csv` y `<id>.external.csv`). La versión anterior, a mano: [`techno_id_presentacion.html`](techno_id_presentacion.html). Informe de ejemplo en [`GJkuTx1DQzg.html`](GJkuTx1DQzg.html).
+Presentación: [`techno_id_slides.html`](techno_id_slides.html), generada con `uv run --env-file .env python techno_slides.py` (plantilla `techno_slides_template.html`; las cifras salen de `data/<id>/result.json`, `<id>.apple.csv` y `<id>.external.csv`). Informe de ejemplo en [`GJkuTx1DQzg.html`](GJkuTx1DQzg.html).
 
 Identifica los temas de un DJ set de techno de YouTube.
 
