@@ -1,4 +1,11 @@
-# Hackathon Diciembre 2026 · BMAT
+# El ADN de una canción · Hackathon BMAT, diciembre 2026
+
+Pegas un enlace de YouTube y la canción se despliega como una tira de ADN: de qué otras obras está hecha, en qué segundos, y quién las escribió.
+
+- **[La idea](docs/idea.md)**: qué se ve, qué hemos comprobado con la API y qué queda por validar.
+- **[Arquitectura](docs/arquitectura.md)**: flujo, reglas de clasificación, piezas y límites de la API.
+
+**Estado:** idea y diseño. Todavía no hay código del proyecto, solo los scripts de prueba de abajo.
 
 Hackathon UPF-BMAT Chair on AI & Music (11 dic 2026). Guía oficial: https://hackathon-api.bmat.me/guide
 Documentación de la API para agentes: https://hackathon-api.bmat.me/llms.txt
