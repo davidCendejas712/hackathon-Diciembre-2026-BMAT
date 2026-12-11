@@ -6,6 +6,8 @@ GET /api/analyze?url=...   ADN de un video. Streaming: un evento JSON por linea.
 GET /api/compare?a=...&b=... Prueba de paternidad entre dos videos. Streaming igual que analyze
                            (eventos con "side": "a"/"b") y al final {"event": "comparison"}.
 GET /api/library           Arbol genealogico de todo lo analizado (JSON normal).
+GET /api/similarity?url=...&title=...&artist=...  Parecido musical (Essentia) con un candidato de BMAT,
+                           seccion a seccion. Streaming: step, candidate, similarity.
 """
 import json
 import logging
@@ -15,7 +17,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import bmat, kinship
+from . import bmat, kinship, musical
 from .config import WEB
 from .scan import analyze, parse_video_id
 
@@ -81,6 +83,29 @@ def api_compare(a: str, b: str) -> StreamingResponse:
         raise HTTPException(422, "Son el mismo vídeo: pega dos enlaces distintos.")
     return StreamingResponse(_safely(_compare(id_a, id_b), f"{id_a} vs {id_b}"), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/similarity")
+def api_similarity(url: str, title: str | None = None, artist: str | None = None,
+                   candidate: str | None = None) -> StreamingResponse:
+    """Parecido musical (Essentia) entre un video y un candidato: `title`+`artist` o el enlace `candidate`."""
+    query_id = parse_video_id(url)
+    candidate_id = parse_video_id(candidate) if candidate else None
+    if not query_id:
+        raise HTTPException(422, "Eso no parece un enlace de YouTube.")
+    if candidate and not candidate_id:
+        raise HTTPException(422, "El enlace del candidato no parece de YouTube.")
+    if not candidate_id and not (title and artist):
+        raise HTTPException(422, "Hace falta el título y el artista del candidato, o su enlace.")
+    return StreamingResponse(_safely(_similarity(query_id, title, artist, candidate_id), f"similitud {query_id}"),
+                             media_type="application/x-ndjson", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+def _similarity(query_id: str, title: str | None, artist: str | None, candidate_id: str | None) -> Iterator[dict]:
+    try:
+        yield from musical.run(query_id, title, artist, candidate_id)
+    except musical.NotFound as e:
+        yield {"event": "error", "message": str(e)}
 
 
 @app.get("/api/library")

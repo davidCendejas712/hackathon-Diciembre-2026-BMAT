@@ -7,3 +7,6 @@ uvicorn
 # evita 'Decompressor.decompress() got an unexpected keyword argument output_buffer_limit' (conda)
 brotli>=1.2
 brotlicffi>=1.2
+# parecido musical por secciones: Essentia (con TensorFlow para el modelo de genero) y busqueda en YouTube
+essentia-tensorflow
+yt-dlp
