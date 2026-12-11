@@ -2,7 +2,8 @@
 
 Uso:
     python presentacion.py              # identidad sonora de Flug
-    python presentacion.py techno       # la primera cuyo nombre contenga "techno"
+    python presentacion.py techno       # Track ID para techno
+    python presentacion.py informe      # otra: la primera cuyo nombre contenga el texto
     python presentacion.py --lista      # las que hay
 """
 import sys
@@ -11,6 +12,7 @@ from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent / "fullfine"
 DEFAULT = "flug_identidad"
+ALIASES = {"flug": "flug_identidad", "techno": "techno_id_slides"}
 
 
 def main():
@@ -20,6 +22,7 @@ def main():
         for d in decks:
             print(d.stem)
         return
+    arg = ALIASES.get(arg.lower(), arg)
     match = next((d for d in decks if arg.lower() in d.stem.lower()), None)
     if not match:
         sys.exit(f"No hay ninguna presentacion con '{arg}'. Disponibles: {', '.join(d.stem for d in decks)}")
