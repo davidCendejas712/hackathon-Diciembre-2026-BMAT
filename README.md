@@ -26,11 +26,43 @@ Comprueba que funcionan:
 python test_setup.py
 ```
 
+### Con uv (alternativa)
+
+```sh
+uv sync                                   # crea .venv con pyproject.toml/uv.lock
+printf 'ANTHROPIC_API_KEY=sk-ant-...\nHACKATHON_TOKEN=hk_...\n' > .env   # pon tus claves; .env está en .gitignore
+uv run --env-file .env test_setup.py
+uv run --env-file .env match_youtube.py 1oyOVUyNisQ
+```
+
 ## Scripts
 
 - `test_setup.py`: prueba la clave de Claude y el token de BMAT.
 - `match_youtube.py <youtube_id> [hendu|attune] [start]`: identifica la canción de un vídeo.
   Ejemplo: `python match_youtube.py 1oyOVUyNisQ`
+- `techno_id.py <youtube_id>`: tracklist de un DJ set de techno con embeddings (ver abajo).
+
+## Track ID para techno (`techno_id.py`)
+
+Identifica los temas de un DJ set de techno de YouTube.
+
+```sh
+uv run --env-file .env techno_id.py GJkuTx1DQzg   # Amelie Lens @ Atomium (Cercle)
+```
+
+Por qué así: `/v1/match` no reconoce techno (probado con un set de vinilo old school y con el de
+Amelie Lens: 0 aciertos, y tampoco reconoce los originales sin mezclar). Pero los **embeddings**
+salen del audio, no del índice: con un catálogo propio, cada trozo del set encuentra su tema original
+(6/6 en la prueba con 12 temas).
+
+Cómo funciona:
+1. Lee el tracklist de la descripción del vídeo (`mm:ss Artista - Título`).
+2. Busca y descarga con yt-dlp el set y cada tema (la API rechaza audios de más de 100 MB).
+3. Pide embeddings `attune` (huella fina, 0,5 s) y `hendu` (obra, 10 s) de trozos de 60 s del set y de cada tema.
+4. Por cada casilla de 30 s del set, el tema con mayor similitud (attune primero, hendu si no llega al umbral; si ninguno, "ID").
+5. Compara con el tracklist real y escribe `reports/<id>.html` (línea de tiempo y % de acierto) y `data/<id>/result.json`.
+
+Necesita `yt-dlp` y `ffmpeg`. Audio y embeddings se cachean en `data/` (ignorado por git).
 
 ## Claude Code con la clave del equipo
 

@@ -1,0 +1,339 @@
+"""Track ID para techno: identifica los temas de un DJ set con los embeddings de BMAT.
+
+El indice de BMAT apenas conoce el techno, asi que no usamos /v1/match: montamos
+nuestro propio catalogo (los temas del tracklist del video) y comparamos los
+embeddings de cada trozo del set con los de cada tema original.
+
+Uso:
+    uv run --env-file .env techno_id.py GJkuTx1DQzg
+
+Salida: data/<id>/result.json y reports/<id>.html (linea de tiempo + % de acierto).
+"""
+import argparse
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import requests
+
+API = "https://hackathon-api.bmat.me"
+TOKEN = os.environ.get("HACKATHON_TOKEN") or os.environ["BMAT_TOKEN"]
+HEADERS = {"Authorization": f"Bearer {TOKEN}"}
+PRESETS = ("attune", "hendu")
+ROOT = Path(__file__).parent
+DATA = ROOT / "data"
+CAT = DATA / "cat"
+REPORTS = ROOT / "reports"
+
+TIME_RE = r"(\d{1,2}:\d{2}(?::\d{2})?)"
+TRACK_RE = re.compile(rf"^\s*{TIME_RE}\s*[-–|]?\s*(.+?)\s+[-–]\s+(.+?)\s*$")
+MARK_RE = re.compile(rf"^\s*{TIME_RE}\s+(.+?)\s*$")
+
+
+def secs(t):
+    s = 0
+    for p in t.split(":"):
+        s = s * 60 + int(p)
+    return s
+
+
+def mmss(s):
+    s = int(s)
+    return f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}" if s >= 3600 else f"{s // 60:02d}:{s % 60:02d}"
+
+
+def run(cmd):
+    return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+
+# ---------- YouTube ----------
+
+def yt_info(ref):
+    out = run(["yt-dlp", "--skip-download", "--no-warnings", "-J", "--", ref])
+    j = json.loads(out)
+    if j.get("_type") == "playlist":
+        j = j["entries"][0] if j.get("entries") else None
+    return j
+
+
+def yt_audio(video_id, dest):
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        run(["yt-dlp", "-q", "--no-progress", "--no-warnings", "-f", "bestaudio", "-x",
+             "--audio-format", "mp3", "--audio-quality", "5",
+             "-o", str(dest.with_suffix(".%(ext)s")), "--", video_id])
+    return dest
+
+
+def parse_tracklist(description):
+    """Lineas 'mm:ss Artista - Titulo'. Las lineas con hora sin ' - ' (p. ej. una
+    entrevista) cierran el tema anterior pero no son temas."""
+    rows = []
+    for line in description.splitlines():
+        m = TRACK_RE.match(line)
+        if m:
+            artist, title = m.group(2).strip(), m.group(3).strip()
+            unknown = artist.upper() == "ID" or title.upper() == "ID"
+            rows.append({"start": secs(m.group(1)), "artist": artist, "title": title,
+                         "name": f"{artist} - {title}", "known": not unknown})
+            continue
+        m = MARK_RE.match(line)
+        if m and rows:
+            rows.append({"start": secs(m.group(1)), "artist": None, "title": m.group(2),
+                         "name": m.group(2), "known": False, "marker": True})
+    rows.sort(key=lambda r: r["start"])
+    return rows
+
+
+# ---------- BMAT ----------
+
+def clip(src, start, dest, length=60):
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        run(["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(length), "-i", str(src),
+             "-c:a", "libmp3lame", "-q:a", "4", str(dest)])
+    return dest
+
+
+def embeddings(path, preset):
+    """Embeddings de un fichero (cacheados en .npz al lado). Devuelve (t, V normalizados)."""
+    cache = path.with_name(f"{path.stem}.{preset}.npz")
+    if cache.exists():
+        z = np.load(cache)
+        return z["t"], z["v"]
+    for i in range(6):
+        with open(path, "rb") as f:
+            r = requests.post(f"{API}/v1/embeddings", headers=HEADERS, files={"file": f},
+                              data={"preset": preset}, timeout=300)
+        if r.status_code in (429, 502, 503, 504) and i < 5:
+            time.sleep(float(r.headers.get("Retry-After", 3 * 2 ** i)))
+            continue
+        r.raise_for_status()
+        break
+    e = r.json()["embeddings"]
+    t = np.array([x["t"] for x in e], dtype=np.float32)
+    v = np.array([x["v"] for x in e], dtype=np.float32).reshape(len(e), -1)
+    v /= np.linalg.norm(v, axis=1, keepdims=True) + 1e-9
+    np.savez(cache, t=t, v=v)
+    return t, v
+
+
+def duration(path):
+    return float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)]))
+
+
+# ---------- pipeline ----------
+
+def build_catalog(tracks, pool, n_windows):
+    """Busca cada tema en YouTube, lo descarga y prepara hasta n_windows trozos de 60 s."""
+    def find(tr):
+        try:
+            info = yt_info(f"ytsearch1:{tr['name']}")
+            vid = info["id"]
+            src = yt_audio(vid, CAT / f"{vid}.mp3")
+            dur = duration(src)
+            first = 30 if dur > 150 else 0
+            starts = [s for s in range(first, int(dur) - 20, 60)][:n_windows] or [0]
+            clips = [clip(src, s, CAT / "clips" / f"{vid}_{s}.mp3") for s in starts]
+            return {**tr, "yt_id": vid, "yt_title": info.get("title"), "clips": clips}
+        except Exception as ex:  # tema no encontrado o no descargable: queda fuera del catalogo
+            print(f"  ! {tr['name']}: {ex}", file=sys.stderr)
+            return {**tr, "yt_id": None, "clips": []}
+    return list(pool.map(find, tracks))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("video", help="id o URL del set en YouTube")
+    ap.add_argument("--bucket", type=int, default=30, help="segundos por casilla de la linea de tiempo")
+    ap.add_argument("--windows", type=int, default=4, help="trozos de 60 s por tema del catalogo")
+    ap.add_argument("--thr-attune", type=float, default=0.70)
+    ap.add_argument("--thr-hendu", type=float, default=0.62)
+    a = ap.parse_args()
+
+    info = yt_info(a.video)
+    vid = info["id"]
+    work = DATA / vid
+    tracklist = parse_tracklist(info.get("description") or "")
+    known = [t for t in tracklist if t["known"]]
+    print(f"{info['title']} ({mmss(info['duration'])}) · {len(known)} temas en el tracklist")
+    if not known:
+        sys.exit("La descripcion no tiene tracklist 'mm:ss Artista - Titulo'.")
+
+    pool = ThreadPoolExecutor(4)  # maximo ~4 peticiones simultaneas por equipo
+    print("Descargando set y catalogo...")
+    set_mp3 = pool.submit(yt_audio, vid, work / "set.mp3")
+    catalog = build_catalog(known, ThreadPoolExecutor(6), a.windows)
+    set_mp3 = set_mp3.result()
+    set_dur = duration(set_mp3)
+    set_clips = [(s, clip(set_mp3, s, work / "clips" / f"set_{s:05d}.mp3")) for s in range(0, int(set_dur), 60)]
+    for c in catalog:
+        print(f"  {'ok' if c['yt_id'] else '--'}  {c['name']}  <-  {c.get('yt_title')}")
+
+    jobs = [(p, preset) for c in catalog for p in c["clips"] for preset in PRESETS]
+    jobs += [(p, preset) for _, p in set_clips for preset in PRESETS]
+    print(f"Embeddings: {len(jobs)} llamadas a BMAT...")
+    done = 0
+    for _ in pool.map(lambda j: embeddings(*j), jobs):
+        done += 1
+        if done % 25 == 0:
+            print(f"  {done}/{len(jobs)}", flush=True)
+
+    # Catalogo: todos los frames de todos los trozos de cada tema
+    names = [c["name"] for c in catalog if c["clips"]]
+    cat = {preset: [np.concatenate([embeddings(p, preset)[1] for p in c["clips"]]) for c in catalog if c["clips"]]
+           for preset in PRESETS}
+    # Set: frames con su tiempo absoluto
+    setf = {}
+    for preset in PRESETS:
+        ts, vs = [], []
+        for s, p in set_clips:
+            t, v = embeddings(p, preset)
+            ts.append(t + s)  # t es relativo al trozo
+            vs.append(v)
+        setf[preset] = (np.concatenate(ts), np.concatenate(vs))
+
+    # Para cada frame del set: similitud maxima con cada tema; luego media por casilla
+    n_buckets = int(np.ceil(set_dur / a.bucket))
+    score = {}
+    for preset in PRESETS:
+        t, v = setf[preset]
+        per_track = np.stack([(v @ m.T).max(1) for m in cat[preset]], 1)  # frames x temas
+        b = np.minimum((t // a.bucket).astype(int), n_buckets - 1)
+        S = np.full((n_buckets, len(names)), np.nan, dtype=np.float32)
+        for i in range(n_buckets):
+            if (b == i).any():
+                S[i] = per_track[b == i].mean(0)
+        score[preset] = S
+
+    def truth_at(sec):
+        cur = None
+        for r in tracklist:
+            if r["start"] <= sec:
+                cur = r
+        return cur
+
+    rows, hits, scored = [], 0, 0
+    for i in range(n_buckets):
+        sa, sh = score["attune"][i], score["hendu"][i]
+        pred, how, conf = None, None, None
+        if not np.isnan(sa).all() and np.nanmax(sa) >= a.thr_attune:
+            k = int(np.nanargmax(sa)); pred, how, conf = names[k], "attune", float(sa[k])
+        elif not np.isnan(sh).all() and np.nanmax(sh) >= a.thr_hendu:
+            k = int(np.nanargmax(sh)); pred, how, conf = names[k], "hendu", float(sh[k])
+        rows.append({"t": i * a.bucket, "pred": pred, "how": how, "conf": conf,
+                     "best_attune": float(np.nanmax(sa)) if not np.isnan(sa).all() else None,
+                     "best_hendu": float(np.nanmax(sh)) if not np.isnan(sh).all() else None})
+
+    # Suavizado: una casilla aislada entre dos iguales toma su valor
+    for i in range(1, len(rows) - 1):
+        if rows[i - 1]["pred"] and rows[i - 1]["pred"] == rows[i + 1]["pred"] != rows[i]["pred"]:
+            rows[i]["pred"], rows[i]["how"] = rows[i - 1]["pred"], "smooth"
+
+    in_catalog = set(names)
+    for r in rows:
+        gt = truth_at(r["t"] + a.bucket / 2)
+        r["truth"] = gt["name"] if gt else None
+        r["truth_known"] = bool(gt and gt["known"] and gt["name"] in in_catalog)
+        if r["truth_known"]:
+            scored += 1
+            hits += r["pred"] == r["truth"]
+    acc = hits / scored if scored else 0.0
+    false_pos = sum(1 for r in rows if r["pred"] and not r["truth_known"])
+
+    # Tracklist detectado: tramos consecutivos con la misma prediccion
+    segs = []
+    for r in rows:
+        if segs and segs[-1]["name"] == r["pred"]:
+            segs[-1]["end"] = r["t"] + a.bucket
+        else:
+            segs.append({"name": r["pred"], "start": r["t"], "end": r["t"] + a.bucket})
+    detected = [s for s in segs if s["name"] and s["end"] - s["start"] >= 2 * a.bucket]
+
+    result = {"video": vid, "title": info["title"], "duration": set_dur, "bucket": a.bucket,
+              "accuracy": acc, "scored_buckets": scored, "false_positive_buckets": false_pos,
+              "catalog": [{k: c.get(k) for k in ("name", "start", "yt_id", "yt_title")} for c in catalog],
+              "tracklist": tracklist, "detected": detected, "rows": rows,
+              "params": vars(a)}
+    work.mkdir(parents=True, exist_ok=True)
+    (work / "result.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
+    REPORTS.mkdir(exist_ok=True)
+    out = REPORTS / f"{vid}.html"
+    out.write_text(render(result))
+
+    print(f"\nAcierto: {acc:.0%} de {scored} casillas de {a.bucket}s con tema en el catalogo · "
+          f"{false_pos} casillas con prediccion donde no habia tema conocido")
+    print("\nTracklist detectado:")
+    for s in detected:
+        print(f"  {mmss(s['start'])}  {s['name']}")
+    print(f"\nInforme: {out}")
+
+
+# ---------- informe HTML ----------
+
+PALETTE = ["#395fff", "#9d3abb", "#ff456d", "#f9c433", "#2ee78d", "#1fcfed", "#ff8a3d", "#7c5cff",
+           "#00b3a4", "#e84393", "#a3cb38", "#fd7272", "#5f27cd", "#10ac84", "#ee5253", "#0abde3"]
+
+
+def render(r):
+    names = [c["name"] for c in r["catalog"]]
+    color = {n: PALETTE[i % len(PALETTE)] for i, n in enumerate(names)}
+    dur, b = r["duration"], r["bucket"]
+
+    def bar(key):
+        cells = []
+        for row in r["rows"]:
+            n = row[key]
+            c = color.get(n, "#d9d7d7" if n is None else "#888")
+            tip = html.escape(f"{mmss(row['t'])} · {n or 'ID'}")
+            if key == "pred" and row["conf"]:
+                tip += f" ({row['how']} {row['conf']:.2f})"
+            ok = key == "pred" and row["truth_known"] and n == row["truth"]
+            bad = key == "pred" and n and n != row["truth"]
+            cells.append(f'<div class="c{" bad" if bad else ""}{" ok" if ok else ""}" '
+                         f'style="width:{b / dur * 100:.4f}%;background:{c}" title="{tip}"></div>')
+        return "".join(cells)
+
+    ticks = "".join(f'<span style="left:{m * 60 / dur * 100:.3f}%">{mmss(m * 60)}</span>'
+                    for m in range(0, int(dur // 60) + 1, 10))
+    legend = "".join(f'<li><i style="background:{color[c["name"]]}"></i>{mmss(c["start"])} · {html.escape(c["name"])}'
+                     f'{"" if c["yt_id"] else " <em>(no encontrado)</em>"}</li>' for c in r["catalog"])
+    det = "".join(f"<tr><td>{mmss(s['start'])}</td><td><i style='background:{color.get(s['name'])}'></i>"
+                  f"{html.escape(s['name'])}</td></tr>" for s in r["detected"])
+    return f"""<!doctype html><meta charset="utf-8"><title>Track ID · {html.escape(r['title'])}</title>
+<style>
+body{{font:15px/1.5 system-ui,sans-serif;margin:0;background:#f5f4f4;color:#1d1c1c}}
+.strip{{height:7px;background:linear-gradient(90deg,#395fff,#9d3abb,#ff456d,#f9c433,#2ee78d,#1fcfed)}}
+main{{max-width:1200px;margin:0 auto;padding:28px}} h1{{font-weight:500;margin:0 0 4px}}
+.kpi{{display:flex;gap:16px;margin:20px 0}} .kpi div{{background:#fff;border-radius:14px;padding:14px 20px}}
+.kpi b{{display:block;font-size:30px;font-weight:600}}
+.lane{{display:flex;height:34px;border-radius:8px;overflow:hidden;background:#fff}} .c{{height:100%}}
+.c.bad{{box-shadow:inset 0 -6px #1d1c1c}} .label{{font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 4px}}
+.ticks{{position:relative;height:18px;font-size:11px;color:#666}} .ticks span{{position:absolute;transform:translateX(-50%)}}
+ul{{columns:2;padding:0;list-style:none}} li{{margin:3px 0}} i{{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px}}
+table{{border-collapse:collapse;background:#fff;border-radius:14px}} td{{padding:5px 14px}} .muted{{color:#666}}
+</style><div class="strip"></div><main>
+<h1>Track ID para techno</h1>
+<div class="muted">{html.escape(r['title'])} · {mmss(dur)} · embeddings BMAT (attune + hendu) contra un catalogo propio</div>
+<div class="kpi"><div><b>{r['accuracy']:.0%}</b>acierto por casilla de {b}s</div>
+<div><b>{len([c for c in r['catalog'] if c['yt_id']])}</b>temas en el catalogo</div>
+<div><b>{len(r['detected'])}</b>temas detectados</div>
+<div><b>0%</b>reconocido por /v1/match (indice BMAT)</div></div>
+<div class="label">Prediccion (raya negra = error, gris = ID)</div><div class="lane">{bar('pred')}</div>
+<div class="label">Tracklist real</div><div class="lane">{bar('truth')}</div>
+<div class="ticks">{ticks}</div>
+<h3>Catalogo / tracklist real</h3><ul>{legend}</ul>
+<h3>Tracklist detectado</h3><table>{det}</table>
+<p class="muted">Umbrales: attune ≥ {r['params']['thr_attune']}, hendu ≥ {r['params']['thr_hendu']}.</p>
+</main>"""
+
+
+if __name__ == "__main__":
+    main()

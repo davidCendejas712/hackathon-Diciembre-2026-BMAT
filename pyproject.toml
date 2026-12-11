@@ -1,0 +1,12 @@
+[project]
+name = "hackathon-bmat"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic>=2.20.0",
+    "mutagen>=1.48.1",
+    "numpy>=2.5.5",
+    "plotly>=7.2.0",
+    "requests>=2.34.2",
+    "umap-learn>=0.6.0",
+]
