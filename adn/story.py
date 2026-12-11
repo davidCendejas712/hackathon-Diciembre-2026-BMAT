@@ -86,7 +86,8 @@ def _payload(result: dict) -> dict:
             "segundos": w["seconds"], "artista_coincide_con_el_video": w["by_video_artist"],
             "otras_versiones": [f'{v["artist"]} - {v["title"]}' for v in w["versions"][:8]],
         } for w in result["works"]],
-        "linea_de_tiempo": [{"de": s["start"], "a": s["end"], "obra": titles[s["work"]]}
+        "linea_de_tiempo": [{"de": s["start"], "a": s["end"], "obra": titles[s["work"]],
+                             "fiabilidad": "debil" if s.get("weak") else "normal"}
                             for s in result["segments"]],
     }
 

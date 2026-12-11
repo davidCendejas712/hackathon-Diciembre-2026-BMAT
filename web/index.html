@@ -39,6 +39,7 @@
   .track { position: relative; height: 28px; border-radius: 4px; background: var(--none); }
   .track a { position: absolute; top: 0; bottom: 0; min-width: 3px; border-radius: 4px; box-shadow: 0 0 0 1px var(--surface); }
   .track a:hover, .track a:focus { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
+  .track a.weak { opacity: .45; }
   .axis { display: flex; justify-content: space-between; grid-column: 2; }
   .work { display: grid; grid-template-columns: 16px 1fr; gap: 4px 10px; padding: 14px 0; border-top: 1px solid var(--line); }
   .work:first-child { border-top: 0; }
@@ -68,7 +69,7 @@
     <h2 id="title"></h2>
     <p id="summary" class="muted"></p>
     <div id="lanes" class="lanes"></div>
-    <p class="muted">Una fila por obra: el color marca cuándo suena y el gris, cuándo no. Si dos filas coinciden en el tiempo, las dos obras suenan a la vez. Haz clic en un tramo para oírlo en YouTube.</p>
+    <p class="muted">Una fila por obra: el color marca cuándo suena y el gris, cuándo no. Si dos filas coinciden en el tiempo, las dos obras suenan a la vez. Un tramo más apagado es una coincidencia débil. Haz clic en un tramo para oírlo en YouTube.</p>
   </section>
 
   <section id="story" class="card" hidden>
@@ -107,7 +108,8 @@ function renderDna(dna) {
       a.style.background = color(i);
       a.href = `https://www.youtube.com/watch?v=${dna.video.id}&t=${Math.floor(s.start)}s`;
       a.target = "_blank"; a.rel = "noopener";
-      a.title = `${clock(s.start)}–${clock(s.end)} · ${work.title} — ${work.artist} (confianza ${Math.round(s.confidence)})`;
+      a.title = `${clock(s.start)}–${clock(s.end)} · ${work.title} — ${work.artist} (confianza ${Math.round(s.confidence)}${s.weak ? ", coincidencia débil" : ""})`;
+      if (s.weak) a.className = "weak";
       track.append(a);
     }
     const name = el("span", "name", work.title);

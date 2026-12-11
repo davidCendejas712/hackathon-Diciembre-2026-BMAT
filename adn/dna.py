@@ -9,7 +9,10 @@ import math
 import re
 import unicodedata
 
-CELL = 10  # `hendu` trabaja con vectores de 10 s: los tramos caen en esa rejilla
+CELL = 5  # rejilla de la linea de tiempo; `hendu` da tramos en multiplos de 10 s, `attune` mas finos
+# Por debajo de esto la coincidencia se pinta como debil. Son los valores "tipicos de una
+# buena coincidencia" de la guia de BMAT, no umbrales exactos (cada preset tiene su escala).
+WEAK_BELOW = {"hendu": 60, "attune": 5}
 MIN_WORK_SECONDS = 20  # una obra que suena menos no cuenta para decidir el tipo
 MAX_VERSIONS = 12
 MASHUP_OVERLAP_SECONDS = 30  # a partir de aqui, dos obras sonando a la vez es un mashup
@@ -36,6 +39,19 @@ def _artist_in_video(artist: str | None, video: dict) -> bool:
     haystack = set(norm(f"{video.get('title') or ''} {video.get('channel') or ''}").split())
     tokens = [t for t in norm(artist).split() if len(t) > 2 and t not in _STOPWORDS]
     return bool(tokens) and any(t in haystack or any(t in h for h in haystack) for t in tokens)
+
+
+def _preset(match: dict) -> str:
+    return match.get("preset", "hendu")
+
+
+def _weak(match: dict) -> bool:
+    return match["confidence"] < WEAK_BELOW[_preset(match)]
+
+
+def _rank(match: dict) -> tuple:
+    """Para elegir entre dos coincidencias de la misma obra: antes `hendu`, luego la confianza."""
+    return (_preset(match) == "hendu", match["confidence"])
 
 
 def build(video: dict, duration: float, matches: list[dict]) -> dict:
@@ -66,8 +82,9 @@ def build(video: dict, duration: float, matches: list[dict]) -> dict:
             seen["confidence"] = max(seen["confidence"], o.get("confidence") or 0)
         # Cada obra tiene su propio carril: si dos suenan a la vez, se conservan las dos.
         lane = lanes.setdefault(wid, {})
-        for c in range(int(m["start"] // CELL), min(cells, math.ceil(m["end"] / CELL))):
-            if c not in lane or m["confidence"] > lane[c]["confidence"]:
+        first = min(cells - 1, round(m["start"] / CELL))
+        for c in range(first, min(cells, max(first + 1, round(m["end"] / CELL)))):
+            if c not in lane or _rank(m) > _rank(lane[c]):
                 lane[c] = m
 
     def cell_end(c: int) -> float:
@@ -79,10 +96,12 @@ def build(video: dict, duration: float, matches: list[dict]) -> dict:
             m, last = lane[c], segments[-1] if segments else None
             if last and last["work"] == wid and last["end"] == c * CELL:
                 last["end"] = cell_end(c)
-                if m["confidence"] > last["confidence"]:
-                    last.update(confidence=m["confidence"], closest=m["closest_recording"])
+                if _rank(m) > (last["preset"] == "hendu", last["confidence"]):
+                    last.update(confidence=m["confidence"], closest=m["closest_recording"],
+                                preset=_preset(m), weak=_weak(m))
                 continue
             segments.append({"start": c * CELL, "end": cell_end(c), "work": wid, "confidence": m["confidence"],
+                             "preset": _preset(m), "weak": _weak(m),
                              "closest": m["closest_recording"], "reference_start": m.get("reference_start")})
     segments.sort(key=lambda s: s["start"])
 
