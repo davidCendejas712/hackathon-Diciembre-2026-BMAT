@@ -10,6 +10,7 @@ Uso:
 Salida: data/<id>/result.json y reports/<id>.html (linea de tiempo + % de acierto).
 """
 import argparse
+import csv
 import html
 import json
 import os
@@ -17,6 +18,7 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -156,7 +158,17 @@ def main():
     ap.add_argument("--windows", type=int, default=4, help="trozos de 60 s por tema del catalogo")
     ap.add_argument("--thr-attune", type=float, default=0.70)
     ap.add_argument("--thr-hendu", type=float, default=0.62)
+    ap.add_argument("--compare", type=Path, help="CSV de otro tracklist (Start,End,Artist,Title) para comparar")
+    ap.add_argument("--render-only", action="store_true", help="regenera el HTML desde data/<id>/result.json")
     a = ap.parse_args()
+
+    if a.render_only:
+        vid = a.video if len(a.video) == 11 else yt_info(a.video)["id"]
+        result = json.loads((DATA / vid / "result.json").read_text())
+        out = REPORTS / f"{vid}.html"
+        out.write_text(render(result, load_compare(a.compare) if a.compare else None))
+        print(f"Informe: {out}")
+        return
 
     info = yt_info(a.video)
     vid = info["id"]
@@ -266,7 +278,7 @@ def main():
     (work / "result.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
     REPORTS.mkdir(exist_ok=True)
     out = REPORTS / f"{vid}.html"
-    out.write_text(render(result))
+    out.write_text(render(result, load_compare(a.compare) if a.compare else None))
 
     print(f"\nAcierto: {acc:.0%} de {scored} casillas de {a.bucket}s con tema en el catalogo · "
           f"{false_pos} casillas con prediccion donde no habia tema conocido")
@@ -282,10 +294,58 @@ PALETTE = ["#395fff", "#9d3abb", "#ff456d", "#f9c433", "#2ee78d", "#1fcfed", "#f
            "#00b3a4", "#e84393", "#a3cb38", "#fd7272", "#5f27cd", "#10ac84", "#ee5253", "#0abde3"]
 
 
-def render(r):
+def norm(s):
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]", "", s)
+
+
+def load_compare(path):
+    """Tracklist externo en CSV (columnas Start, End, Artist, Title; tiempos h:mm:ss)."""
+    with open(path, newline="", encoding="utf-8") as f:
+        return [{"start": secs(row["Start"]), "end": secs(row["End"]),
+                 "artist": row["Artist"], "title": row["Title"],
+                 "name": f"{row['Artist']} - {row['Title']}"} for row in csv.DictReader(f)]
+
+
+def match_name(row, tracklist):
+    """Nombre del tracklist que corresponde a una fila del CSV externo, o None."""
+    title = norm(re.sub(r"\(.*?\)", "", row["title"]))
+    artists = [norm(x) for x in re.split(r"[,&]| ft\.? | feat\.? ", row["artist"]) if len(norm(x)) > 2]
+    for t in tracklist:
+        if t.get("artist") and title and title in norm(t["title"]) and any(x in norm(t["artist"]) for x in artists):
+            return t["name"]
+    return None
+
+
+def stats(r, ext=None):
+    """Cifras del informe: lo que hay en el catalogo primero."""
+    known = [x for x in r["rows"] if x["truth_known"]]
+    in_cat = [c["name"] for c in r["catalog"] if c["yt_id"]]
+    found = {x["truth"] for x in known if x["pred"] == x["truth"]}
+    st = {"in_catalog": len(in_cat), "found": len([n for n in in_cat if n in found]),
+          "time_acc": r["accuracy"], "err_id": sum(x["pred"] is None for x in known),
+          "err_wrong": sum(x["pred"] is not None and x["pred"] != x["truth"] for x in known),
+          "outside": sum(not x["truth_known"] for x in r["rows"]),
+          "outside_id": sum(not x["truth_known"] and x["pred"] is None for x in r["rows"])}
+    if ext is not None:
+        st["ext_found"] = len({e["match"] for e in ext if e["match"]})
+        st["ext_invented"] = sum(1 for e in ext if not e["match"])
+        st["ext_total"] = len([t for t in r["tracklist"] if t["known"]])
+    return st
+
+
+def render(r, ext=None):
     names = [c["name"] for c in r["catalog"]]
     color = {n: PALETTE[i % len(PALETTE)] for i, n in enumerate(names)}
     dur, b = r["duration"], r["bucket"]
+    if ext is not None:
+        for e in ext:
+            e["match"] = match_name(e, r["tracklist"])
+        for row in r["rows"]:
+            mid = row["t"] + b / 2
+            hit = next((e for e in ext if e["start"] <= mid < e["end"]), None)
+            row["ext"] = (hit["match"] or hit["name"]) if hit else None
+    st = stats(r, ext)
 
     def bar(key):
         cells = []
@@ -295,8 +355,8 @@ def render(r):
             tip = html.escape(f"{mmss(row['t'])} · {n or 'ID'}")
             if key == "pred" and row["conf"]:
                 tip += f" ({row['how']} {row['conf']:.2f})"
-            ok = key == "pred" and row["truth_known"] and n == row["truth"]
-            bad = key == "pred" and n and n != row["truth"]
+            ok = key != "truth" and row["truth_known"] and n == row["truth"]
+            bad = key != "truth" and n and n != row["truth"]
             cells.append(f'<div class="c{" bad" if bad else ""}{" ok" if ok else ""}" '
                          f'style="width:{b / dur * 100:.4f}%;background:{c}" title="{tip}"></div>')
         return "".join(cells)
@@ -322,11 +382,14 @@ table{{border-collapse:collapse;background:#fff;border-radius:14px}} td{{padding
 </style><div class="strip"></div><main>
 <h1>Track ID para techno</h1>
 <div class="muted">{html.escape(r['title'])} · {mmss(dur)} · embeddings BMAT (attune + hendu) contra un catalogo propio</div>
-<div class="kpi"><div><b>{r['accuracy']:.0%}</b>acierto por casilla de {b}s</div>
-<div><b>{len([c for c in r['catalog'] if c['yt_id']])}</b>temas en el catalogo</div>
-<div><b>{len(r['detected'])}</b>temas detectados</div>
-<div><b>0%</b>reconocido por /v1/match (indice BMAT)</div></div>
+<div class="kpi"><div><b>{st['found']}/{st['in_catalog']}</b>temas del catalogo reconocidos en el set</div>
+<div><b>{st['time_acc']:.0%}</b>del tiempo en que suenan, bien identificados</div>
+<div><b>{st['err_id']} + {st['err_wrong']}</b>casillas falladas: ID + tema vecino (transiciones)</div>
+<div><b>{st['outside_id']}/{st['outside']}</b>casillas fuera del catalogo marcadas como ID</div></div>
+<p class="muted">Contexto: /v1/match (indice BMAT) no reconoce ningun tema de este set.{
+    f" Tracklist externo (CSV): {st['ext_found']}/{st['ext_total']} temas, {st['ext_invented']} inventado(s)." if ext is not None else ""}</p>
 <div class="label">Prediccion (raya negra = error, gris = ID)</div><div class="lane">{bar('pred')}</div>
+{f'<div class="label">Tracklist externo (CSV)</div><div class="lane">{bar("ext")}</div>' if ext is not None else ""}
 <div class="label">Tracklist real</div><div class="lane">{bar('truth')}</div>
 <div class="ticks">{ticks}</div>
 <h3>Catalogo / tracklist real</h3><ul>{legend}</ul>

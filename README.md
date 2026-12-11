@@ -62,6 +62,12 @@ Cómo funciona:
 4. Por cada casilla de 30 s del set, el tema con mayor similitud (attune primero, hendu si no llega al umbral; si ninguno, "ID").
 5. Compara con el tracklist real y escribe `reports/<id>.html` (línea de tiempo y % de acierto) y `data/<id>/result.json`.
 
+Comparar con otro tracklist (CSV `Start,End,Artist,Title`) sin volver a llamar a la API:
+
+```sh
+uv run --env-file .env techno_id.py GJkuTx1DQzg --render-only --compare reports/GJkuTx1DQzg.external.csv
+```
+
 Necesita `yt-dlp` y `ffmpeg`. Audio y embeddings se cachean en `data/` (ignorado por git).
 
 ## Claude Code con la clave del equipo
