@@ -2,7 +2,7 @@
 
 Uso:
     python dig.py catalog [--per-genre 40]     # baja el catalogo electronico a data/
-    python dig.py embed                        # embeddings hendu del catalogo (reanudable)
+    python dig.py embed [--model attune]       # embeddings BMAT del catalogo (reanudable)
     python dig.py eval                         # ¿el vecino mas cercano es del mismo subgenero?
     python dig.py search 1oyOVUyNisQ mi.mp3    # temas del catalogo mas parecidos a estos
     python dig.py compare                      # BMAT hendu vs Essentia effnet con las semillas guardadas
@@ -52,9 +52,9 @@ def post(path, **kw):
         return r.json()
 
 
-def hendu(source, start):
-    """Un vector hendu (media de la ventana, normalizado) de un archivo o un youtube_id."""
-    data = {"preset": "hendu", "start": start}
+def bmat_embed(source, start, preset="hendu"):
+    """Un vector BMAT (media de la ventana, normalizado) de un archivo o un youtube_id."""
+    data = {"preset": preset, "start": start}
     if Path(source).exists():
         with open(source, "rb") as f:
             res = post("/v1/embeddings", files={"file": f}, data=data)
@@ -121,12 +121,12 @@ def load_embeddings(model="hendu", path=None):
 
 
 def cmd_embed(args):
-    done = load_embeddings()
+    done = load_embeddings(args.model)
     todo = [t["id"] for t in load_catalog() if t["id"] not in done]
     print(f"{len(done)} ya hechos, {len(todo)} pendientes")
     errors = 0
     with cf.ThreadPoolExecutor(4) as ex:  # la API pide ~4 llamadas simultaneas por equipo
-        futs = {ex.submit(hendu, str(AUDIO / f"{tid}.mp3"), CATALOG_START): tid for tid in todo}
+        futs = {ex.submit(bmat_embed, str(AUDIO / f"{tid}.mp3"), CATALOG_START, args.model): tid for tid in todo}
         for i, fut in enumerate(cf.as_completed(futs), 1):
             try:
                 done[futs[fut]] = fut.result()
@@ -134,9 +134,9 @@ def cmd_embed(args):
                 errors += 1
                 print(f"  {futs[fut]}: {e}", file=sys.stderr)
             if i % 20 == 0 or i == len(todo):
-                np.savez(emb_path(), ids=np.array(list(done)), vecs=np.stack(list(done.values())))
+                np.savez(emb_path(args.model), ids=np.array(list(done)), vecs=np.stack(list(done.values())))
                 print(f"  {i}/{len(todo)}")
-    print(f"{len(done)} embeddings en {emb_path()} ({errors} errores)")
+    print(f"{len(done)} embeddings en {emb_path(args.model)} ({errors} errores)")
 
 
 # --- eval / search -------------------------------------------------------------
@@ -174,7 +174,8 @@ def styles():
 def cmd_compare(args):
     """Los k mas parecidos a cada semilla segun cada modelo, con el estilo que oye Essentia."""
     st = styles()
-    spaces = {m: (matrix(m), load_embeddings(path=DATA / f"seeds_{m}.npz")) for m in ("hendu", "effnet")}
+    models = [m for m in ("hendu", "attune", "effnet") if emb_path(m).exists() and (DATA / f"seeds_{m}.npz").exists()]
+    spaces = {m: (matrix(m), load_embeddings(path=DATA / f"seeds_{m}.npz")) for m in models}
     for seed in spaces["hendu"][1]:
         print(f"\n##### Semilla {seed}  (Essentia: {st.get(seed, '?')})")
         tops = {}
@@ -186,12 +187,12 @@ def cmd_compare(args):
                 t = tracks[i]
                 print(f"  {rank}. {s[i]:.2f}  {t['artist']} - {t['title']}  {t['url']}\n"
                       f"       jamendo: {t['genres']} | essentia: {st.get(t['id'], '?')}")
-        print(f"\n  coinciden {len(set(tops['hendu']) & set(tops['effnet']))} de {args.k}")
+        print(f"\n  coinciden hendu/effnet: {len(set(tops['hendu']) & set(tops['effnet']))} de {args.k}")
 
 
 def cmd_search(args):
     tracks, X = matrix()
-    seeds = [hendu(s, args.start) for s in args.seeds]
+    seeds = [bmat_embed(s, args.start) for s in args.seeds]
     q = np.mean(seeds, 0)
     q /= np.linalg.norm(q)
     for rank, i in enumerate(np.argsort(-(X @ q))[: args.k], 1):
@@ -205,9 +206,10 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("catalog")
     c.add_argument("--per-genre", type=int, default=40)
-    sub.add_parser("embed")
+    em = sub.add_parser("embed")
+    em.add_argument("--model", choices=["hendu", "attune"], default="hendu")
     e = sub.add_parser("eval")
-    e.add_argument("--model", choices=["hendu", "effnet"], default="hendu")
+    e.add_argument("--model", choices=["hendu", "attune", "effnet"], default="hendu")
     cmp_ = sub.add_parser("compare")
     cmp_.add_argument("-k", type=int, default=5)
     s = sub.add_parser("search")
