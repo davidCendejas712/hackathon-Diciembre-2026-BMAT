@@ -16,23 +16,33 @@ BASE = "https://hackathon-api.bmat.me"
 ok = True
 
 # 1) Claude
-if not os.environ.get("ANTHROPIC_API_KEY"):
+raw_key = os.environ.get("ANTHROPIC_API_KEY", "")
+key = raw_key.strip().strip('"').strip("'")
+if not key:
     print("[Claude] Falta ANTHROPIC_API_KEY")
     ok = False
 else:
+    if key != raw_key:
+        print("[Claude] Aviso: la clave tenia espacios/comillas/saltos de linea; los quito.")
+    if not key.isascii():
+        print("[Claude] Aviso: la clave tiene caracteres raros (no ASCII). Vuelve a copiarla.")
+    if os.environ.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com").rstrip("/") != "https://api.anthropic.com":
+        print("[Claude] Aviso: ANTHROPIC_BASE_URL =", os.environ["ANTHROPIC_BASE_URL"])
     try:
-        msg = anthropic.Anthropic().messages.create(
+        msg = anthropic.Anthropic(api_key=key, max_retries=3).messages.create(
             model="claude-sonnet-5-5",
             max_tokens=50,
             messages=[{"role": "user", "content": "Di 'hola hackathon' y nada mas."}],
         )
         print("[Claude] OK ->", msg.content[0].text)
     except Exception as e:
-        print("[Claude] ERROR:", e)
+        print("[Claude] ERROR:", type(e).__name__, e)
+        if e.__cause__:
+            print("         causa:", repr(e.__cause__))
         ok = False
 
 # 2) BMAT Music API
-token = os.environ.get("HACKATHON_TOKEN") or os.environ.get("BMAT_TOKEN")
+token = (os.environ.get("HACKATHON_TOKEN") or os.environ.get("BMAT_TOKEN") or "").strip().strip('"').strip("'")
 print("[BMAT] /health ->", requests.get(f"{BASE}/health", timeout=30).json())
 if not token:
     print("[BMAT] Falta HACKATHON_TOKEN")
