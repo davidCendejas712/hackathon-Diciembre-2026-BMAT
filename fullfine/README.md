@@ -60,4 +60,14 @@ Comparar con otro tracklist (CSV `Start,End,Artist,Title`) sin volver a llamar a
 uv run --env-file .env techno_id.py GJkuTx1DQzg --render-only --compare fullfine/GJkuTx1DQzg.external.csv
 ```
 
+Puntuar contra una referencia exacta: si el set está publicado como "DJ Mix" en Apple Music, la duración de
+cada pista da el punto exacto de cada corte. `apple_ref.py` localiza las previews en el audio del set para pasar
+esos tiempos al vídeo y escribe `fullfine/<id>.apple.csv`; con `--reference`, el informe puntúa segundo a segundo
+nuestra herramienta, la descripción de YouTube y el CSV externo contra él (±30 s en cada corte, donde suenan dos temas):
+
+```sh
+uv run python apple_ref.py https://music.apple.com/es/album/cercle-amelie-lens-at-atomium-in-brussels-belgium-dj-mix/1558006349 GJkuTx1DQzg
+uv run --env-file .env techno_id.py GJkuTx1DQzg --render-only --compare fullfine/GJkuTx1DQzg.external.csv --reference fullfine/GJkuTx1DQzg.apple.csv
+```
+
 Necesita `yt-dlp` y `ffmpeg`. Audio y embeddings se cachean en `data/` (ignorado por git).

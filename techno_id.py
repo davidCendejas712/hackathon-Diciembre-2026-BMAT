@@ -159,6 +159,7 @@ def main():
     ap.add_argument("--thr-attune", type=float, default=0.70)
     ap.add_argument("--thr-hendu", type=float, default=0.62)
     ap.add_argument("--compare", type=Path, help="CSV de otro tracklist (Start,End,Artist,Title) para comparar")
+    ap.add_argument("--reference", type=Path, help="CSV con tiempos exactos (de apple_ref.py) para puntuar todas las fuentes")
     ap.add_argument("--render-only", action="store_true", help="regenera el HTML desde data/<id>/result.json")
     a = ap.parse_args()
 
@@ -166,7 +167,8 @@ def main():
         vid = a.video if len(a.video) == 11 else yt_info(a.video)["id"]
         result = json.loads((DATA / vid / "result.json").read_text())
         out = REPORTS / f"{vid}.html"
-        out.write_text(render(result, load_compare(a.compare) if a.compare else None))
+        out.write_text(render(result, load_compare(a.compare) if a.compare else None,
+                              load_reference(a.reference) if a.reference else None))
         print(f"Informe: {out}")
         return
 
@@ -278,7 +280,8 @@ def main():
     (work / "result.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
     REPORTS.mkdir(exist_ok=True)
     out = REPORTS / f"{vid}.html"
-    out.write_text(render(result, load_compare(a.compare) if a.compare else None))
+    out.write_text(render(result, load_compare(a.compare) if a.compare else None,
+                          load_reference(a.reference) if a.reference else None))
 
     print(f"\nAcierto: {acc:.0%} de {scored} casillas de {a.bucket}s con tema en el catalogo · "
           f"{false_pos} casillas con prediccion donde no habia tema conocido")
@@ -301,6 +304,43 @@ def load_compare(path):
         return [{"start": secs(row["Start"]), "end": secs(row["End"]),
                  "artist": row["Artist"], "title": row["Title"],
                  "name": f"{row['Artist']} - {row['Title']}"} for row in csv.DictReader(f)]
+
+
+def load_reference(path):
+    """Tracklist con tiempos exactos en segundos del video (CSV de apple_ref.py)."""
+    with open(path, newline="", encoding="utf-8") as f:
+        return [{"start": float(row["Start"]), "end": float(row["End"]),
+                 "name": f"{row['Artist']} - {row['Title']}" if row["Artist"] else row["Title"]}
+                for row in csv.DictReader(f)]
+
+
+def evaluate(ref, source, in_cat, knows=None, tol=30):
+    """Puntua una fuente segundo a segundo contra la referencia.
+
+    En los tol segundos a cada lado de un corte suenan los dos temas mezclados, asi que
+    cualquiera de los dos cuenta como acierto. Las cifras se calculan solo sobre los
+    segundos en que suena un tema del catalogo, igual para todas las fuentes. knows: temas
+    que la fuente puede nombrar (nuestro catalogo); fuera de ellos, no nombrar nada es lo
+    correcto y se pinta en blanco.
+    """
+    status, n = [], {"ok": 0, "id": 0, "bad": 0}
+    for sec in range(int(ref[0]["start"]) + 1, int(ref[-1]["end"])):
+        i = max(k for k, t in enumerate(ref) if t["start"] <= sec)
+        cur = ref[i]
+        ok = {cur["name"]}
+        if i + 1 < len(ref) and ref[i + 1]["start"] - sec <= tol:
+            ok.add(ref[i + 1]["name"])
+        if i > 0 and sec - cur["start"] <= tol:
+            ok.add(ref[i - 1]["name"])
+        p = source(sec)
+        st = "ok" if p in ok else ("bad" if p else "id")
+        if st == "id" and knows is not None and cur["name"] not in knows:
+            st = "none"
+        status.append((sec, st))
+        if cur["name"] in in_cat:
+            n[st] += 1
+    total = sum(n.values())
+    return status, {k: v / total for k, v in n.items()}
 
 
 def match_name(row, tracklist):
@@ -330,7 +370,7 @@ def stats(r, ext=None):
     return st
 
 
-def render(r, ext=None):
+def render(r, ext=None, ref=None):
     dur, b = r["duration"], r["bucket"]
     if ext is not None:
         for e in ext:
@@ -374,11 +414,52 @@ def render(r, ext=None):
             cells.append(f'<div class="c {cls}" style="width:{w(b)}" title="{html.escape(tip)}"></div>')
         return "".join(cells)
 
+    def run_lane(status):
+        """Tramos consecutivos con el mismo resultado, a resolucion de 1 s."""
+        segs = []
+        for sec, st_ in status:
+            if segs and segs[-1][1] == st_:
+                segs[-1][2] = sec + 1
+            else:
+                segs.append([sec, st_, sec + 1])
+        lead = f'<div class="c none" style="width:{w(segs[0][0])}"></div>' if segs else ""
+        return lead + "".join(f'<div class="c {k}" style="width:{w(e - s)}" title="{mmss(s)}–{mmss(e)}"></div>'
+                              for s, k, e in segs)
+
+    lanes, score_rows = "", ""
+    if ref is not None:
+        rows_at = lambda sec: r["rows"][min(int(sec // b), len(r["rows"]) - 1)]["pred"]
+        desc = [t for t in r["tracklist"] if not t.get("marker")]
+        desc_at = lambda sec: max((t for t in desc if t["start"] <= sec), key=lambda t: t["start"])["name"]
+        sources = [("Nuestra herramienta", rows_at, in_cat), ("Descripcion de YouTube", desc_at, None)]
+        if ext is not None:
+            ext_at = lambda sec: next(((e["match"] or e["name"]) for e in ext if e["start"] <= sec < e["end"]), None)
+            sources.append(("Identificador automatico (CSV)", ext_at, None))
+        for label, fn, knows in sources:
+            status, sc = evaluate(ref, fn, in_cat, knows)
+            if label == sources[0][0]:
+                st["time_acc"] = sc["ok"]
+            lanes += f'<div class="label">{label} · {sc["ok"]:.0%}</div><div class="lane">{run_lane(status)}</div>'
+            score_rows += (f'<tr><td>{label}</td><td><b>{sc["ok"]:.0%}</b></td>'
+                           f'<td>{sc["id"] + sc.get("none", 0):.0%}</td><td>{sc["bad"]:.0%}</td></tr>')
+        r = {**r, "tracklist": [{"start": t["start"], "name": t["name"], "known": True,
+                                 "title": t["name"].split(" - ", 1)[-1]} for t in ref]
+                         + [{"start": ref[-1]["end"], "name": "fin del mix", "title": "fin del mix", "known": False}]}
+    else:
+        lanes = f'<div class="label">Nuestra herramienta</div><div class="lane">{status_lane("pred")}</div>'
+        if ext is not None:
+            lanes += (f'<div class="label">Tracklist externo (CSV) · {st["ext_found"]}/{st["ext_total"]} temas</div>'
+                      f'<div class="lane">{status_lane("ext")}</div>')
+    real_label = ("Referencia: album oficial (Apple Music), cortes exactos" if ref is not None
+                  else "Tracklist publicado (descripcion del video)")
+    score_table = (f'<h3>Contra la referencia</h3><table><tr class="muted"><td></td><td>acierto</td>'
+                   f'<td>sin respuesta</td><td>error</td></tr>{score_rows}</table>'
+                   f'<p class="muted">Segundo a segundo, solo donde suena un tema del catalogo. En los 30 s a cada '
+                   f'lado de un corte suenan dos temas mezclados y cualquiera de los dos cuenta como acierto.</p>'
+                   ) if ref is not None else ""
     ticks = "".join(f'<span style="left:{m * 60 / dur * 100:.3f}%">{mmss(m * 60)}</span>'
                     for m in range(0, int(dur // 60) + 1, 10))
     det = "".join(f"<tr><td>{mmss(s['start'])}</td><td>{html.escape(s['name'])}</td></tr>" for s in r["detected"])
-    ext_lane = (f'<div class="label">Tracklist externo (CSV) · {st["ext_found"]}/{st["ext_total"]} temas</div>'
-                f'<div class="lane">{status_lane("ext")}</div>') if ext is not None else ""
     return f"""<!doctype html><meta charset="utf-8"><title>Track ID · {html.escape(r['title'])}</title>
 <style>
 body{{font:15px/1.5 system-ui,sans-serif;margin:0;background:#f5f4f4;color:#1d1c1c}}
@@ -400,16 +481,16 @@ table{{border-collapse:collapse;background:#fff;border-radius:14px}} td{{padding
 <h1>Track ID para techno</h1>
 <div class="muted">{html.escape(r['title'])} · {mmss(dur)} · embeddings BMAT (attune + hendu) contra un catalogo propio</div>
 <div class="kpi"><div><b>{st['found']}/{st['in_catalog']}</b>temas del catalogo reconocidos en el set</div>
-<div><b>{st['time_acc']:.0%}</b>del tiempo en que suenan, bien identificados</div></div>
+<div><b>{st['time_acc']:.0%}</b>del tiempo en que suenan, bien identificados{" (±30 s en los cambios)" if ref is not None else ""}</div></div>
 <div class="legend"><span><i class="ok"></i>acierto</span><span><i class="bad"></i>tema equivocado</span>
 <span><i class="id"></i>"ID" (no se atreve)</span><span class="muted">blanco: tema fuera del catalogo, bien marcado como ID</span></div>
-<div class="label">Tracklist real</div><div class="lane real">{real_lane()}</div>
-<div class="label">Nuestra herramienta</div><div class="lane">{status_lane('pred')}</div>
-{ext_lane}
+<div class="label">{real_label}</div><div class="lane real">{real_lane()}</div>
+{lanes}
 <div class="ticks">{ticks}</div>
+{score_table}
 <h3>Tracklist detectado</h3><table>{det}</table>
 <p class="muted">Casillas de {b} s · umbrales: attune ≥ {r['params']['thr_attune']}, hendu ≥ {r['params']['thr_hendu']}.
-Fallos: {st['err_id']} casillas "ID" y {st['err_wrong']} con el tema vecino, casi todas en transiciones.</p>
+{"" if ref is not None else f"Fallos: {st['err_id']} casillas \"ID\" y {st['err_wrong']} con el tema vecino, casi todas en transiciones."}</p>
 </main>"""
 
 
